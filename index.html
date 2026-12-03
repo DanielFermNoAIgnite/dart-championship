@@ -498,10 +498,10 @@ body.modal-open { overflow: hidden; }
   .tab { font-size: 1.05rem; padding: 5px 14px; }
 }
 @media (max-width: 700px) {
-  .nav ul li:nth-child(1), .nav ul li:nth-child(5) { display: none; }
+  .nav ul li:nth-child(1), .nav ul li:nth-child(4) { display: none; }
 }
 @media (max-width: 520px) {
-  .nav ul li:nth-child(4) { display: none; }
+  .nav ul li:nth-child(3) { display: none; }
 }
 .data-note { margin: 18px 0 0; padding: 10px 14px; border-left: 3px solid var(--yellow); background: rgba(255,255,0,0.07); border-radius: 6px; color: #e6e6ee; font-size: 0.95rem; }
 .data-note[hidden] { display: none; }
@@ -542,7 +542,6 @@ body.modal-open { overflow: hidden; }
 .hs-edit { margin-top: 14px; }
 @media (max-width: 640px) { .hs { grid-template-columns: 1fr; } }
 </style>
-<link rel="stylesheet" href="live.css">
 </head>
 <body>
 
@@ -553,7 +552,6 @@ body.modal-open { overflow: hidden; }
       <ul>
         <li><a href="#rules" data-go="rules">Rules</a></li>
         <li><a href="#bracket" data-go="bracket">Bracket</a></li>
-        <li><a href="#live" data-go="live">Final</a></li>
         <li><a href="#highscore" data-go="highscore">Highscore</a></li>
         <li><a href="#scoring" data-go="scoring">Scoring</a></li>
         <li>
@@ -615,10 +613,6 @@ body.modal-open { overflow: hidden; }
     </div>
   </section>
 
-  <section id="live">
-    <div class="lf-wrap" id="lfRoot"></div>
-  </section>
-
   <section id="highscore">
     <div class="wrap">
       <span class="eyebrow y">Side challenge</span>
@@ -659,6 +653,8 @@ body.modal-open { overflow: hidden; }
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
 <script>
 (function () {
   'use strict';
@@ -715,7 +711,7 @@ body.modal-open { overflow: hidden; }
 
   /* ---------- App state ---------- */
   var state = {
-    db: null, user: null, me: null, canEdit: false,
+    sb: null, session: null, canEdit: false,
     items: {}, currentId: null,
     loaded: false, fallback: false, fallbackReason: '',
     editing: false
@@ -987,7 +983,7 @@ body.modal-open { overflow: hidden; }
     if (!state.canEdit || !state.editing) { bar.hidden = true; return; }
     bar.hidden = false;
     if (state.fallback) {
-      var extra = (state.db && state.fallbackReason === 'empty')
+      var extra = (state.sb && state.fallbackReason === 'empty')
         ? ' <button class="btn sm" type="button" data-act="restore">Save 2026 to the database</button>' : '';
       bar.innerHTML = '<span class="admin-note"><b>Editing is paused.</b> The saved tournaments could not be loaded, so this is a read-only copy of 2026.' + extra + '</span>' +
         '<button class="btn ghost sm" type="button" data-act="done">Done</button>';
@@ -997,12 +993,12 @@ body.modal-open { overflow: hidden; }
       '<span class="admin-btns"><button class="btn sm" type="button" data-act="players">Edit players</button>' +
       '<button class="btn ghost sm" type="button" data-act="settings">Tournament settings</button>' +
       '<button class="btn ghost sm" type="button" data-act="new">New tournament</button>' +
-      '<button class="btn sm" type="button" data-act="done">Done</button></span>';
+      '<button class="btn sm" type="button" data-act="done">Done</button>' +
+      '<button class="btn ghost sm" type="button" data-act="signout">Sign out</button></span>';
   }
 
   function renderAll() {
     renderTabs(); renderHero(); renderRules(); renderBracket(); renderHighscore(); renderAdmin(); renderNote();
-    if (window.NoAHooks && window.NoAHooks.render) { try { window.NoAHooks.render(); } catch (e) { } }
   }
 
   /* ---------- Fit the bracket to the page width ---------- */
@@ -1100,16 +1096,26 @@ body.modal-open { overflow: hidden; }
      Saving
      ===================================================================== */
   var writeQueue = Promise.resolve();
+  var pendingWrites = 0;
+  function friendly(e) {
+    var m = (e && (e.message || e.code)) || 'unknown error';
+    if (/row-level security|permission|42501|JWT/i.test(m)) { return 'your account is not an admin, or you were signed out. Sign in again.'; }
+    return m;
+  }
   function persist(t, previous) {
+    pendingWrites++;
     writeQueue = writeQueue.then(function () {
       t.updatedAt = Date.now();
-      return state.db.doc('tournaments/' + t.id).set(t);
+      return state.sb.from('tournaments').upsert({ id: t.id, data: t, updated_at: new Date().toISOString() }).select();
+    }).then(function (r) {
+      if (r && r.error) { throw r.error; }
+      if (r && r.data && !r.data.length) { throw new Error('row-level security: nothing was saved'); }
     }).catch(function (e) {
-      toast('Could not save: ' + ((e && e.message) || 'you may not have Editor access.'), true);
+      toast('Could not save: ' + friendly(e), true);
       if (previous) { state.items[t.id] = previous; } else { delete state.items[t.id]; }
       if (!state.items[state.currentId]) { state.currentId = sortedIds()[0]; }
       renderAll();
-    });
+    }).then(function () { pendingWrites--; });
     return writeQueue;
   }
   function commit(t) {
@@ -1404,10 +1410,16 @@ body.modal-open { overflow: hidden; }
     state.currentId = sortedIds()[0];
     setHash(state.currentId);
     renderAll();
-    writeQueue = writeQueue.then(function () { return state.db.doc('tournaments/' + id).delete(); }).catch(function (e) {
-      toast('Could not delete: ' + ((e && e.message) || 'not allowed'), true);
+    pendingWrites++;
+    writeQueue = writeQueue.then(function () {
+      return state.sb.from('tournaments').delete().eq('id', id).select();
+    }).then(function (r) {
+      if (r && r.error) { throw r.error; }
+      if (r && r.data && !r.data.length) { throw new Error('row-level security: nothing was deleted'); }
+    }).catch(function (e) {
+      toast('Could not delete: ' + friendly(e), true);
       state.items[id] = prev; renderAll();
-    });
+    }).then(function () { pendingWrites--; });
   }
 
   function shuffle(a) {
@@ -1476,20 +1488,54 @@ body.modal-open { overflow: hidden; }
   }
 
   function restoreDefault() {
-    if (!state.db) { return; }
+    if (!state.sb) { return; }
     var t = clone(DEFAULT_2026);
-    state.db.doc('tournaments/' + t.id).set(t).then(function () {
+    state.sb.from('tournaments').upsert({ id: t.id, data: t }).select().then(function (r) {
+      if (r.error) { toast('Could not save: ' + friendly(r.error), true); return; }
       toast('Saved 2026 to the database.');
-    }).catch(function (e) { toast('Could not save: ' + ((e && e.message) || 'not allowed'), true); });
+      loadAll();
+    });
+  }
+
+  function openLogin() {
+    var html = '<p>Sign in with your admin account to edit the bracket.</p>' +
+      field('lgEmail', 'Email', '', { type: 'email' }) +
+      field('lgPass', 'Password', '', { type: 'password' }) +
+      '<p class="form-err" role="alert" hidden></p>';
+    var api = openModal('Admin login', html, [
+      { label: 'Cancel', cls: 'ghost' },
+      {
+        label: 'Sign in', keep: true, onClick: function (a, btn) {
+          var email = $('#lgEmail', a.el).value.trim(), pass = $('#lgPass', a.el).value;
+          if (!email || !pass) { a.error('Enter your email and password.'); return false; }
+          btn.disabled = true; a.error('');
+          state.pendingEdit = true; state.askedInfo = true;
+          state.sb.auth.signInWithPassword({ email: email, password: pass }).then(function (r) {
+            btn.disabled = false;
+            if (r.error) { state.pendingEdit = false; state.askedInfo = false; a.error('Could not sign in. Check your email and password.'); return; }
+            a.close();
+            // The session listener decides whether this account is an admin.
+          }).catch(function () { btn.disabled = false; a.error('Could not reach the sign-in service. Try again.'); });
+          return false;
+        }
+      }
+    ]);
+    $('#lgPass', api.el).addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); $('.modal-f .btn:not(.ghost)', api.el).click(); }
+    });
+  }
+
+  function signOut() {
+    state.editing = false;
+    if (state.sb) { state.sb.auth.signOut().then(function () { toast('Signed out.'); }); }
   }
 
   function adminInfo() {
-    var signedIn = !!state.user;
-    var html = '<p>Editing the bracket is limited to the page owner and people who have <b>Editor</b> access to this page.</p>' +
-      (signedIn
-        ? '<p>This account can view the page only. Ask the page owner to give you Editor access, then reload.</p>'
-        : '<p>You are not signed in, or this page cannot see your account. Sign in to claude.ai with the account that has Editor access, then reload.</p>');
-    openModal('Admin access', html, [{ label: 'Close', cls: 'ghost' }]);
+    var html = '<p>You are signed in, but this account is not an admin of the tournament. Ask the person who set up the page to add it to the admins table.</p>';
+    openModal('Admin access', html, [
+      { label: 'Close', cls: 'ghost' },
+      { label: 'Sign out', cls: 'danger', onClick: function () { signOut(); } }
+    ]);
   }
 
   /* =====================================================================
@@ -1510,6 +1556,8 @@ body.modal-open { overflow: hidden; }
   });
 
   $('#adminBtn').addEventListener('click', function () {
+    if (!state.sb) { toast('The page is not connected to its database yet.', true); return; }
+    if (!state.session) { openLogin(); return; }
     if (!state.canEdit) { adminInfo(); return; }
     state.editing = !state.editing;
     renderAll();
@@ -1523,6 +1571,7 @@ body.modal-open { overflow: hidden; }
     else if (act === 'settings') { openSettings(); }
     else if (act === 'new') { openNew(); }
     else if (act === 'restore') { restoreDefault(); }
+    else if (act === 'signout') { signOut(); }
   });
 
   $('#hsCard').addEventListener('click', function (e) {
@@ -1584,7 +1633,7 @@ body.modal-open { overflow: hidden; }
   });
 
   /* =====================================================================
-     Loading data: claude.use("db") gives shared saved tournaments.
+     Loading data from Supabase
      ===================================================================== */
   function normDoc(d) {
     if (!d) { return null; }
@@ -1611,7 +1660,7 @@ body.modal-open { overflow: hidden; }
   function applyDocs(docs) {
     var items = {};
     docs.forEach(function (d) {
-      // The database hands back read-only objects, so work on our own copy.
+      // Work on our own copy of the saved data.
       var t = clone(d.data);
       if (t && t.playerCount && t.names) {
         t.id = d.id; t.res = t.res || {};
@@ -1636,18 +1685,12 @@ body.modal-open { overflow: hidden; }
 
   var T0 = Date.now(), diag = [];
   function dlog(msg) { diag.push(((Date.now() - T0) / 1000).toFixed(1) + 's  ' + msg); if (diag.length > 30) { diag.shift(); } renderNote(); }
-  function shapeOf(v) {
-    if (v === null) { return 'null'; }
-    if (typeof v !== 'object') { return typeof v; }
-    var k = []; try { for (var x in v) { k.push(x); } } catch (e) { }
-    return (Array.isArray(v) ? 'array' : 'object') + ' {' + k.slice(0, 10).join(',') + '}';
-  }
 
   function renderNote() {
     var el = $('#dataNote');
     if (!state.loaded || !state.fallback) { el.hidden = true; return; }
     var why = {
-      nodb: 'Live results are not available in this view. Sign in to claude.ai to see the latest bracket.',
+      nodb: 'The page is not connected to its database yet. Fill in config.js.',
       timeout: 'The saved bracket did not load in time. Reload the page to try again.',
       error: 'The saved bracket could not be loaded. Reload the page to try again.',
       empty: 'No saved tournaments were found.'
@@ -1657,68 +1700,62 @@ body.modal-open { overflow: hidden; }
     el.hidden = false;
   }
 
-  function subscribe(db) {
-    var got = false;
-    function onData(snap, via) {
-      got = true;
-      try {
-        var docs = readDocs(snap);
-        dlog(via + ' returned ' + docs.length + ' document(s)');
-        applyDocs(docs);
-      } catch (e) {
-        dlog(via + ' could not be read: ' + ((e && e.message) || e));
+  function configured() {
+    var c = window.DART_CONFIG || {};
+    return !!(c.supabaseUrl && c.supabaseAnonKey && /^https:\/\//.test(c.supabaseUrl) && window.supabase && window.supabase.createClient);
+  }
+
+  function loadAll() {
+    if (!state.sb) { return; }
+    state.sb.from('tournaments').select('id,data').then(function (r) {
+      if (pendingWrites > 0) { return; } // do not overwrite an edit that is still being saved
+      if (r.error) {
+        dlog('load error: ' + (r.error.message || r.error.code));
         if (!state.loaded) { startFallback('error'); }
+        return;
       }
-    }
-    function onErr(e, via) {
-      dlog(via + ' error: ' + ((e && (e.message || e.code)) || String(e)));
+      var docs = (r.data || []).map(function (row) { return { id: row.id, data: row.data }; });
+      dlog('loaded ' + docs.length + ' tournament(s)');
+      try { applyDocs(docs); } catch (e) { dlog('could not read data: ' + ((e && e.message) || e)); if (!state.loaded) { startFallback('error'); } }
+    }).catch(function (e) {
+      dlog('load failed: ' + ((e && e.message) || e));
       if (!state.loaded) { startFallback('error'); }
-    }
-    var col;
-    try { col = db.collection('tournaments'); dlog('collection ok; methods ' + shapeOf(col)); }
-    catch (e) { onErr(e, 'collection'); return; }
-    try {
-      if (typeof col.onSnapshot === 'function') {
-        col.onSnapshot(function (s) { onData(s, 'onSnapshot'); }, function (e) { onErr(e, 'onSnapshot'); });
-        dlog('onSnapshot subscribed');
-      }
-    } catch (e) { onErr(e, 'onSnapshot'); }
-    // Also ask once with get(), in case live updates are slow to start.
-    setTimeout(function () {
-      if (got || typeof col.get !== 'function') { return; }
-      dlog('no snapshot yet, trying get()');
-      try { Promise.resolve(col.get()).then(function (s) { if (!got) { onData(s, 'get'); } }, function (e) { onErr(e, 'get'); }); }
-      catch (e) { onErr(e, 'get'); }
-    }, 2500);
+    });
+  }
+
+  function setSession(session) {
+    state.session = session || null;
+    state.canEdit = false;
+    if (!session) { state.editing = false; renderAll(); return; }
+    state.sb.from('admins').select('user_id').eq('user_id', session.user.id).maybeSingle().then(function (r) {
+      state.canEdit = !!(r && r.data);
+      dlog('signed in; admin = ' + state.canEdit);
+      if (state.canEdit && !state.loaded) { /* data still loading */ }
+      if (state.canEdit && state.pendingEdit) { state.editing = true; }
+      state.pendingEdit = false;
+      renderAll();
+      if (state.session && !state.canEdit && state.askedInfo) { adminInfo(); }
+    }).catch(function () { renderAll(); });
   }
 
   function init() {
     renderAll(); // skeleton for the bracket while data loads
-    var cl = window.claude;
-    if (!cl || typeof cl.use !== 'function') { dlog('window.claude is not available'); startFallback('nodb'); return; }
-    dlog('claude runtime found');
-    // After 12 seconds show the saved copy, but keep listening: live data replaces it if it arrives later.
+    if (!configured()) { dlog('database not configured'); startFallback('nodb'); return; }
+    var c = window.DART_CONFIG;
+    state.sb = window.supabase.createClient(c.supabaseUrl, c.supabaseAnonKey);
     setTimeout(function () { if (!state.loaded) { startFallback('timeout'); } }, 12000);
-
-    // Who is viewing. This never holds up the bracket.
-    Promise.resolve(cl.use('user')).then(function (u) {
-      dlog('user capability: ' + (u ? 'ready' : 'not available'));
-      if (!u) { return; }
-      state.user = u;
-      try { state.canEdit = !!(u.canEdit && u.canEdit()); } catch (e) { dlog('canEdit failed: ' + e); }
-      dlog('canEdit = ' + state.canEdit);
-      renderAll();
-    }).catch(function (e) { dlog('user error: ' + ((e && e.message) || e)); });
-
-    // The shared tournaments.
-    Promise.resolve(cl.use('db')).then(function (db) {
-      dlog('db capability: ' + (db ? 'ready' : 'not available (null)'));
-      if (!db) { if (!state.loaded) { startFallback('nodb'); } return; }
-      state.db = db;
-      subscribe(db);
-    }).catch(function (e) {
-      dlog('db error: ' + ((e && e.message) || e));
-      if (!state.loaded) { startFallback('error'); }
+    loadAll();
+    // Live updates: reload when anyone saves, and once a minute as a safety net.
+    try {
+      state.sb.channel('tournaments-changes')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tournaments' }, function () { loadAll(); })
+        .subscribe();
+    } catch (e) { dlog('live updates unavailable: ' + e); }
+    setInterval(function () { if (!document.hidden) { loadAll(); } }, 60000);
+    state.sb.auth.getSession().then(function (r) { if (r && r.data && r.data.session) { setSession(r.data.session); } });
+    state.sb.auth.onAuthStateChange(function (evt, session) {
+      if (evt === 'INITIAL_SESSION') { return; }
+      setSession(session);
     });
   }
 
@@ -1780,40 +1817,8 @@ body.modal-open { overflow: hidden; }
     it.addEventListener('click', function () { pinned = (pinned === v) ? null : v; setHl(pinned); });
   });
 
-  /* Link between the bracket and the live final section (live.js). */
-  function finalTournament() { return state.items['2026'] || cur(); }
-  window.NoABridge = {
-    db: function () { return state.db; },
-    canEdit: function () { return !!state.canEdit; },
-    editing: function () { return !!state.editing; },
-    setEditing: function (v) { if (!state.canEdit) { return; } state.editing = !!v; renderAll(); },
-    toast: function (m, bad) { toast(m, bad); },
-    finalists: function () {
-      var t = finalTournament();
-      if (!t) { return null; }
-      try {
-        var f = compute(t).matches.F;
-        return { a: f.a.ph ? '' : f.a.name, b: f.b.ph ? '' : f.b.name, year: t.label };
-      } catch (e) { return null; }
-    },
-    saveFinalToBracket: function (winner, loser, score) {
-      var t = finalTournament();
-      if (!t || !state.canEdit || state.fallback) { return { ok: false, msg: 'The bracket cannot be edited right now.' }; }
-      var f = compute(t).matches.F;
-      if (f.a.ph || f.b.ph) { return { ok: false, msg: 'The bracket does not have both finalists yet. Finish the semi-finals first.' }; }
-      var w = (f.a.name === winner && f.b.name === loser) ? 'a' : ((f.b.name === winner && f.a.name === loser) ? 'b' : '');
-      if (!w) { return { ok: false, msg: 'The player names in the live final do not match the finalists in the bracket.' }; }
-      var t2 = clone(t);
-      t2.res = t2.res || {};
-      t2.res.F = { p: [f.a.name, f.b.name], w: w, s: String(score || ''), n: '' };
-      commit(t2);
-      return { ok: true, msg: 'Result saved to the bracket.' };
-    }
-  };
-
   init();
 })();
 </script>
-<script src="live.js"></script>
 </body>
 </html>
