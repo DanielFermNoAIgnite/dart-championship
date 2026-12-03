@@ -1,0 +1,1572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0a">
+<title>NoA Ignite Dart Championship · The Final</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800;1,900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one dark neon page for the final. Same look as the bracket and the dashboard. */
+:root {
+  --bg: #0a0a0a; --panel: #121215; --magenta: #FF00A0; --yellow: #FFFF00; --white: #FFFFFF; --red: #FF3333; --muted: #a4a4b0;
+  --line: rgba(255, 255, 255, 0.1);
+  --display: 'Barlow Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif;
+  --body: 'Barlow', 'Helvetica Neue', Arial, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background-color: var(--bg);
+  background-image: linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px);
+  background-size: 44px 44px; color: var(--white); font-family: var(--body); font-size: 17px; line-height: 1.55;
+  -webkit-font-smoothing: antialiased; overflow-x: hidden;
+}
+h1, h2, h3, p { margin: 0; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; border-radius: 4px; }
+button { font: inherit; color: inherit; }
+
+.nav { position: sticky; top: 0; z-index: 20; background: rgba(10,10,10,0.85); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.nav .wrap { width: min(100% - 32px, 1500px); margin-inline: auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 56px; }
+.brand { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 1.35rem; letter-spacing: 0.04em; text-transform: uppercase; text-decoration: none; }
+.brand b { color: var(--magenta); }
+.nav ul { display: flex; gap: 22px; list-style: none; margin: 0; padding: 0; }
+.nav ul a { font-family: var(--display); font-weight: 700; font-size: 1.05rem; letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none; color: var(--muted); padding: 6px 0; border-bottom: 2px solid transparent; }
+.nav ul a:hover { color: var(--white); border-bottom-color: var(--yellow); }
+.nav ul a.here { color: var(--yellow); }
+
+.eyebrow { display: inline-flex; align-items: center; gap: 12px; font-family: var(--display); font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; font-size: 1rem; color: var(--magenta); }
+.eyebrow::before { content: ""; width: 38px; height: 3px; background: currentColor; box-shadow: 0 0 10px currentColor; }
+.eyebrow.y { color: var(--yellow); }
+h2 { margin-top: 10px; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: clamp(2.2rem, 6vw, 4rem); line-height: 0.95; text-wrap: balance; }
+
+footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--muted); font-size: 0.95rem; }
+footer .wrap { width: min(100% - 32px, 1500px); margin-inline: auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 24px; }
+footer b { font-family: var(--display); font-style: italic; font-weight: 900; letter-spacing: 0.06em; color: var(--white); text-transform: uppercase; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font-size: 0.95rem; }
+.linkbtn:hover { color: var(--white); }
+.linkbtn[hidden] { display: none; }
+
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 30px); z-index: 120; max-width: min(92vw, 520px); padding: 12px 20px; border-radius: 12px; background: #15151a; border: 1.5px solid var(--yellow); box-shadow: 0 0 24px rgba(255,255,0,0.3); opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.bad { border-color: var(--red); box-shadow: 0 0 24px rgba(255,51,51,0.4); }
+
+/* Referee login */
+.modal-ov { position: fixed; inset: 0; z-index: 100; display: flex; justify-content: center; align-items: center; padding: 20px 14px; overflow-y: auto; background: rgba(0,0,0,0.74); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.modal-ov[hidden] { display: none; }
+.modal { width: min(100%, 440px); background: #0f0f12; border: 1.5px solid var(--magenta); border-radius: 16px; box-shadow: 0 0 44px rgba(255,0,160,0.35); }
+.modal-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
+.modal-h h3 { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 1.7rem; letter-spacing: 0.03em; }
+.modal-h .x { background: none; border: 0; color: var(--muted); font-size: 1.8rem; line-height: 1; cursor: pointer; padding: 0 4px; }
+.modal-b { padding: 16px 20px 6px; display: grid; gap: 14px; }
+.modal-f { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 14px 20px 18px; }
+.fld { display: grid; gap: 5px; }
+.fld label { font-family: var(--display); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.fld input { width: 100%; background: #0a0a0d; color: var(--white); border: 1.5px solid rgba(255,255,255,0.25); border-radius: 9px; padding: 9px 12px; font: 500 1rem var(--body); }
+.fld input:focus { outline: none; border-color: var(--yellow); box-shadow: 0 0 12px rgba(255,255,0,0.3); }
+.form-err { color: var(--red); font-weight: 600; }
+.form-err[hidden] { display: none; }
+@media (max-width: 640px) { .brand { font-size: 1.1rem; } .nav ul { gap: 14px; } .nav ul a { font-size: 0.9rem; letter-spacing: 0.08em; } body { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+
+/* Small screens: keep the scoreboard panels readable side by side */
+@media (max-width: 640px) {
+  .brand { white-space: nowrap; }
+  .brand-x { display: none; }
+}
+@media (max-width: 480px) {
+  .nav .wrap { gap: 8px; }
+  .brand { font-size: 0.95rem; }
+  .nav ul { gap: 10px; }
+  .nav ul a { font-size: 0.82rem; letter-spacing: 0.04em; }
+}
+
+/* ---------- Scoreboard, flying darts and referee console ---------- */
+/* Live final: scoreboard, flying darts and referee console. All classes are prefixed lf- so they never clash with the bracket page. */
+#live { padding: clamp(40px, 6vw, 80px) 0; }
+.lf-wrap { width: min(100% - 24px, 1500px); margin-inline: auto; }
+.lf-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.lf-headr { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.lf-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--display); font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; font-size: 1rem;
+  padding: 4px 14px; border-radius: 999px; border: 1.5px solid var(--muted); color: var(--muted);
+}
+.lf-pill i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; display: inline-block; }
+.lf-pill.live { color: var(--magenta); border-color: var(--magenta); box-shadow: 0 0 14px rgba(255,0,160,0.45); }
+.lf-pill.live i { animation: lfBlink 1.1s ease-in-out infinite; }
+.lf-pill.done { color: var(--yellow); border-color: var(--yellow); box-shadow: 0 0 14px rgba(255,255,0,0.35); }
+@keyframes lfBlink { 50% { opacity: 0.2; } }
+
+.lf-btn {
+  font-family: var(--display); font-weight: 800; font-style: italic; letter-spacing: 0.1em; text-transform: uppercase; font-size: 1.05rem;
+  color: #0a0a0a; background: var(--yellow); border: 1.5px solid var(--yellow); border-radius: 9px; padding: 6px 16px; cursor: pointer; line-height: 1.2;
+}
+.lf-btn:hover { box-shadow: 0 0 18px rgba(255,255,0,0.5); }
+.lf-btn:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
+.lf-btn.ghost { color: var(--white); background: transparent; border-color: rgba(255,255,255,0.35); }
+.lf-btn.ghost:hover { border-color: var(--white); box-shadow: none; }
+.lf-btn.danger { color: var(--red); background: transparent; border-color: var(--red); }
+.lf-btn.danger:hover { background: rgba(255,51,51,0.14); box-shadow: none; }
+.lf-btn.sm { font-size: 0.92rem; padding: 4px 12px; }
+
+.lf-banner {
+  margin-top: 18px; padding: 10px 14px; border-left: 3px solid var(--yellow); background: rgba(255,255,0,0.07);
+  border-radius: 6px; color: #e6e6ee; font-size: 0.95rem;
+}
+.lf-banner.prac { border-left-color: var(--magenta); background: rgba(255,0,160,0.1); }
+.lf-banner.bad { border-left-color: var(--red); background: rgba(255,51,51,0.1); }
+.lf-banner[hidden] { display: none; }
+.lf-banner a { color: var(--yellow); }
+
+/* ---------- Stage ---------- */
+.lf-stage {
+  --board: 520px;
+  margin-top: 20px; display: grid; gap: 18px; align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, var(--board)) minmax(0, 1fr);
+  grid-template-areas: "a mid b" "ctl ctl ctl";
+}
+.lf-pl { grid-area: a; }
+.lf-pl.b { grid-area: b; }
+.lf-mid { grid-area: mid; }
+.lf-admin { grid-area: ctl; }
+.lf-pl {
+  --c: var(--magenta); --cg: 255,0,160;
+  position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0;
+  background: var(--panel); border: 1.5px solid rgba(var(--cg), 0.4); border-radius: 18px; padding: 16px 18px 18px;
+  transition: box-shadow .25s ease, border-color .25s ease;
+}
+.lf-pl.b { --c: var(--yellow); --cg: 255,255,0; }
+.lf-pl.active { border-color: var(--c); box-shadow: 0 0 36px rgba(var(--cg), 0.45), inset 0 0 44px rgba(var(--cg), 0.08); }
+.lf-pl.winner { border-color: var(--c); box-shadow: 0 0 56px rgba(var(--cg), 0.7), inset 0 0 60px rgba(var(--cg), 0.14); }
+.lf-ph { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.lf-pn { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; line-height: 1; font-size: clamp(1.7rem, 3vw, 3.1rem); overflow-wrap: break-word; word-break: normal; hyphens: none; }
+.lf-tags { display: flex; flex-wrap: wrap; gap: 6px; min-height: 24px; align-items: center; }
+.lf-tag {
+  font-family: var(--display); font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; font-size: 0.78rem;
+  padding: 1px 9px; border-radius: 999px; border: 1.5px solid var(--c); color: var(--c);
+}
+.lf-tag.on { background: var(--c); color: #0a0a0a; }
+.lf-legs { display: flex; align-items: baseline; gap: 6px; flex: none; }
+.lf-legs b { font-family: var(--display); font-weight: 900; font-style: italic; font-size: clamp(2.6rem, 5vw, 4.6rem); line-height: 0.9; color: var(--c); text-shadow: 0 0 18px rgba(var(--cg), 0.55); }
+.lf-legs small { font-family: var(--display); font-weight: 700; letter-spacing: 0.16em; font-size: 0.8rem; color: var(--muted); text-transform: uppercase; }
+.lf-rem {
+  text-align: center; font-family: var(--display); font-weight: 900; font-style: italic; line-height: 0.86;
+  font-size: clamp(5.2rem, 11vw, 11.5rem); color: var(--white); text-shadow: 0 0 28px rgba(var(--cg), 0.55);
+  padding: 4px 0; transition: color .25s ease;
+}
+.lf-pl.active .lf-rem, .lf-pl.winner .lf-rem { color: var(--c); }
+.lf-rem.pop { animation: lfPop .45s ease; }
+@keyframes lfPop { 0% { transform: scale(1.14); } 100% { transform: scale(1); } }
+.lf-chips { display: flex; justify-content: center; gap: 8px; min-height: 46px; }
+.lf-chip {
+  min-width: 64px; padding: 5px 10px; text-align: center; border-radius: 10px; background: #0d0d10;
+  border: 1.5px solid rgba(var(--cg), 0.65); font-family: var(--display); font-weight: 800; font-style: italic; font-size: 1.45rem; line-height: 1.25;
+}
+.lf-chip.t, .lf-chip.d { background: rgba(var(--cg), 0.2); color: var(--c); }
+.lf-chip.miss { color: var(--muted); border-color: rgba(255,255,255,0.25); }
+.lf-chip.empty { border-style: dashed; border-color: rgba(255,255,255,0.18); color: transparent; }
+.lf-chips.dim .lf-chip { opacity: 0.55; }
+.lf-chips .lf-sum { align-self: center; font-family: var(--display); font-weight: 800; font-style: italic; font-size: 1.3rem; color: var(--muted); margin-left: 4px; }
+.lf-chips .lf-sum.bust { color: var(--red); }
+.lf-co { text-align: center; border-top: 1px solid var(--line); padding-top: 10px; min-height: 4.2rem; flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; }
+.lf-co span { display: block; font-family: var(--display); font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; font-size: 0.8rem; color: var(--muted); }
+.lf-co b { display: block; font-family: var(--display); font-weight: 800; font-style: italic; letter-spacing: 0.06em; font-size: clamp(1.4rem, 2.2vw, 2.4rem); color: var(--c); text-shadow: 0 0 12px rgba(var(--cg), 0.5); }
+.lf-co b.none { color: #55555f; text-shadow: none; }
+.lf-met { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: auto; }
+.lf-m { background: #0d0d10; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; text-align: center; }
+.lf-m span { display: block; font-family: var(--display); font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; font-size: 0.74rem; color: var(--muted); }
+.lf-m b { font-family: var(--display); font-weight: 800; font-style: italic; font-size: 1.55rem; line-height: 1.15; }
+
+/* middle column */
+.lf-mid { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.lf-fmt { font-family: var(--display); font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; font-size: 0.95rem; color: var(--yellow); text-align: center; }
+.lf-legno { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: clamp(1.8rem, 3.2vw, 3rem); line-height: 1; text-align: center; text-shadow: 0 0 18px rgba(255,255,255,0.3); }
+.lf-legno.win { color: var(--yellow); text-shadow: 0 0 22px rgba(255,255,0,0.6); }
+.lf-boardbox { position: relative; width: 100%; aspect-ratio: 1 / 1; container-type: inline-size; }
+.lf-boardbox > svg { width: 100%; height: 100%; overflow: visible; display: block; filter: drop-shadow(0 0 22px rgba(255,0,160,0.3)); }
+.lf-dart { transition: opacity .25s ease; }
+.lf-fx { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; text-align: center; z-index: 5; }
+.lf-fxin { animation: lfFxIn .5s cubic-bezier(.2,1.4,.4,1), lfFxOut .4s ease 2.5s forwards; padding: 0 4%; }
+.lf-fxt { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; line-height: 0.9; font-size: clamp(3rem, 22cqw, 10rem); }
+.lf-fxs { margin-top: 6px; font-family: var(--display); font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: 0.08em; font-size: clamp(1rem, 6cqw, 2.4rem); color: var(--white); text-shadow: 0 0 14px #000, 0 0 6px #000; }
+.lf-fxin.s180 .lf-fxt { color: var(--yellow); text-shadow: 0 0 30px rgba(255,255,0,0.9), 0 0 70px rgba(255,0,160,0.9), 0 4px 0 #7a0050; }
+.lf-fxin.bust .lf-fxt { color: var(--red); text-shadow: 0 0 30px rgba(255,51,51,0.9), 0 4px 0 #5a0000; }
+.lf-fxin.shot .lf-fxt { color: var(--white); text-shadow: 0 0 26px rgba(255,0,160,0.95), 0 0 60px rgba(255,255,0,0.7), 0 4px 0 #7a0050; font-size: clamp(2.6rem, 17cqw, 8rem); }
+@keyframes lfFxIn { 0% { transform: scale(0.3) rotate(-6deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+@keyframes lfFxOut { to { opacity: 0; transform: scale(1.1); } }
+.lf-vt { min-height: 2.4rem; font-family: var(--display); font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: 0.06em; font-size: 1.5rem; text-align: center; color: var(--white); }
+.lf-vt.bust { color: var(--red); }
+.lf-turn { font-family: var(--display); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; font-size: 1.05rem; color: var(--muted); text-align: center; }
+
+/* ---------- Stats ---------- */
+.lf-stats { margin-top: 22px; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; }
+.lf-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+.lf-card h3 { font-family: var(--display); font-weight: 800; font-style: italic; letter-spacing: 0.12em; text-transform: uppercase; font-size: 1.15rem; color: var(--yellow); margin-bottom: 8px; }
+.lf-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); }
+.lf-row:first-of-type { border-top: 0; }
+.lf-row b { font-family: var(--display); font-weight: 800; font-style: italic; font-size: 1.5rem; }
+.lf-row b:last-child { text-align: right; }
+.lf-row b.lead { color: var(--yellow); text-shadow: 0 0 12px rgba(255,255,0,0.4); }
+.lf-row span { font-family: var(--display); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.85rem; color: var(--muted); text-align: center; }
+.lf-names { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 1.1rem; margin-bottom: 4px; }
+.lf-names span:first-child { color: var(--magenta); }
+.lf-names span:last-child { color: var(--yellow); text-align: right; }
+.lf-leg { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 0.98rem; }
+.lf-leg:first-of-type { border-top: 0; }
+.lf-leg b { font-family: var(--display); font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: 0.04em; }
+.lf-leg small { color: var(--muted); }
+.lf-empty { color: var(--muted); }
+
+/* ---------- Referee console ---------- */
+.lf-admin { --c: var(--magenta); --cg: 255,0,160; border: 1.5px dashed var(--c); border-radius: 16px; background: rgba(var(--cg), 0.06); padding: 14px 16px 16px; display: grid; gap: 12px; }
+.lf-admin.b { --c: var(--yellow); --cg: 255,255,0; }
+.lf-admin[hidden] { display: none; }
+.lf-adtop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.lf-adnote { font-size: 1rem; color: #ececf4; }
+.lf-adnote b { color: var(--c); font-family: var(--display); font-style: italic; letter-spacing: 0.06em; text-transform: uppercase; font-size: 1.25rem; }
+.lf-sync { font-size: 0.9rem; color: var(--muted); }
+.lf-sync.bad { color: var(--red); }
+.lf-adbody { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; align-items: start; }
+.lf-mult { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.lf-mult button { min-height: 50px; border-radius: 12px; cursor: pointer; background: #0d0d10; color: var(--muted); border: 1.5px solid rgba(255,255,255,0.25); font-family: var(--display); font-weight: 800; font-style: italic; letter-spacing: 0.08em; text-transform: uppercase; font-size: 1.25rem; }
+.lf-mult button.on { background: var(--c); color: #0a0a0a; border-color: var(--c); box-shadow: 0 0 18px rgba(var(--cg), 0.55); }
+.lf-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 8px; }
+.lf-kb {
+  min-height: 56px; border-radius: 12px; cursor: pointer; background: #0d0d10; color: var(--white);
+  border: 1.5px solid rgba(255,255,255,0.3); font-family: var(--display); font-weight: 800; font-style: italic; font-size: 1.6rem; line-height: 1; padding: 0 2px;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.lf-kb:hover { border-color: var(--c); }
+.lf-kb:active { transform: scale(0.95); background: rgba(var(--cg), 0.3); }
+.lf-kb:disabled { opacity: 0.3; cursor: not-allowed; }
+.lf-side { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lf-side .lf-kb { font-size: 1.35rem; }
+.lf-side .miss { grid-column: 1 / -1; color: var(--muted); }
+.lf-side .undo { grid-column: 1 / -1; color: var(--red); border-color: var(--red); min-height: 62px; font-size: 1.6rem; letter-spacing: 0.1em; }
+.lf-hint { grid-column: 1 / -1; font-size: 0.82rem; color: var(--muted); line-height: 1.4; }
+.lf-last { font-family: var(--display); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-size: 0.95rem; }
+.lf-last b { color: var(--white); font-style: italic; }
+.lf-setup { border-top: 1px solid var(--line); padding-top: 10px; }
+.lf-setup summary { cursor: pointer; font-family: var(--display); font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--c); }
+.lf-setup-b { display: grid; gap: 12px; margin-top: 12px; }
+.lf-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.lf-fld { display: grid; gap: 4px; }
+.lf-fld label { font-family: var(--display); font-weight: 700; font-size: 0.9rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.lf-fld input, .lf-fld select { width: 100%; background: #0a0a0d; color: var(--white); border: 1.5px solid rgba(255,255,255,0.25); border-radius: 9px; padding: 8px 11px; font: 500 1rem var(--body); }
+.lf-fld input:focus, .lf-fld select:focus { outline: none; border-color: var(--yellow); box-shadow: 0 0 12px rgba(255,255,0,0.3); }
+.lf-fld small { color: var(--muted); font-size: 0.82rem; }
+.lf-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- Champion overlay ---------- */
+.lf-champ { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,0.8); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: lfFade .4s ease; }
+.lf-champ[hidden] { display: none; }
+.lf-champ-card { text-align: center; max-width: 900px; }
+.lf-champ-card svg { width: clamp(110px, 18vw, 220px); filter: drop-shadow(0 0 24px rgba(255,255,0,0.7)); }
+.lf-champ-k { font-family: var(--display); font-weight: 800; letter-spacing: 0.4em; text-transform: uppercase; color: var(--yellow); font-size: clamp(1rem, 2.4vw, 1.8rem); margin-top: 8px; }
+.lf-champ-n { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; line-height: 0.95; font-size: clamp(3rem, 10vw, 9rem); text-shadow: 0 0 40px rgba(255,0,160,0.8), 0 0 80px rgba(255,255,0,0.5); overflow-wrap: anywhere; }
+.lf-champ-s { margin-top: 10px; font-family: var(--display); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); font-size: clamp(1rem, 2.2vw, 1.6rem); }
+.lf-champ .lf-btn { margin-top: 22px; }
+@keyframes lfFade { from { opacity: 0; } }
+#lfConfetti { position: fixed; inset: 0; z-index: 95; pointer-events: none; display: none; }
+.lf-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Solo modes: TV and referee ---------- */
+body.lf-solo .nav, body.lf-solo main > .hero, body.lf-solo main > section:not(#live), body.lf-solo footer { display: none !important; }
+body.lf-solo #live { padding: 14px 0 40px; }
+body.lf-tv .lf-head, body.lf-tv .lf-stats, body.lf-tv .lf-admin { display: none !important; }
+body.lf-tv #live { min-height: 100vh; display: flex; align-items: center; }
+body.lf-tv .lf-wrap { width: min(100% - 32px, 2200px); }
+body.lf-tv .lf-stage { --board: min(44vw, 82vh); margin-top: 0; grid-template-areas: "a mid b"; gap: clamp(14px, 1.6vw, 36px); }
+body.lf-tv .lf-rem { font-size: clamp(6rem, 12.5vw, 20rem); }
+body.lf-tv .lf-pn { font-size: clamp(2rem, 3.6vw, 6rem); }
+body.lf-tv .lf-legs b { font-size: clamp(3rem, 6vw, 9rem); }
+body.lf-tv .lf-chip { font-size: clamp(1.5rem, 2.2vw, 3.2rem); min-width: 5.2vw; }
+body.lf-tv .lf-co b { font-size: clamp(1.6rem, 2.4vw, 4rem); }
+body.lf-tv .lf-vt { font-size: clamp(1.6rem, 2.4vw, 4rem); }
+body.lf-tv .lf-legno { font-size: clamp(2rem, 3.4vw, 5.5rem); }
+.lf-tvx { display: none; position: fixed; top: 10px; right: 12px; z-index: 60; opacity: 0.25; }
+.lf-tvx:hover, .lf-tvx:focus-visible { opacity: 1; }
+body.lf-tv .lf-tvx { display: block; }
+
+/* editing: tighter scoreboard so the console fits beneath */
+body.lf-editing:not(.lf-tv) .lf-stage { --board: 340px; }
+body.lf-editing:not(.lf-tv) .lf-rem { font-size: clamp(4rem, 7vw, 7.5rem); }
+body.lf-editing:not(.lf-tv) .lf-pn { font-size: clamp(1.5rem, 2.4vw, 2.4rem); }
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 1100px) {
+  .lf-stage, body.lf-editing:not(.lf-tv) .lf-stage { --board: 520px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "a b" "ctl ctl" "mid mid"; }
+  .lf-mid { max-width: 540px; width: 100%; margin-inline: auto; }
+  .lf-pl { padding: 12px 12px 14px; }
+  .lf-rem, body.lf-editing:not(.lf-tv) .lf-rem { font-size: clamp(3.6rem, 13vw, 8rem); }
+  .lf-met { grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .lf-m { padding: 4px 4px; }
+  .lf-m b { font-size: 1.25rem; }
+  .lf-chip { min-width: 0; flex: 1 1 0; font-size: 1.15rem; padding: 3px 4px; }
+  .lf-stats { grid-template-columns: 1fr; }
+  .lf-adbody { grid-template-columns: 1fr; }
+  .lf-grid { grid-template-columns: repeat(5, 1fr); }
+  .lf-kb { min-height: 58px; }
+  .lf-side { grid-template-columns: repeat(2, 1fr); }
+  body.lf-tv .lf-stage { grid-template-columns: 1fr minmax(0, var(--board)) 1fr; grid-template-areas: "a mid b"; }
+}
+@media (max-width: 560px) {
+  .lf-tags { min-height: 0; }
+  .lf-legs b { font-size: 2.2rem; }
+  .lf-legs small { display: none; }
+  .lf-pn { font-size: 1.3rem; }
+  .lf-tag { font-size: 0.68rem; letter-spacing: 0.1em; padding: 0 7px; }
+  .lf-two { grid-template-columns: 1fr; }
+  .lf-co { min-height: 3.4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lf-fxin, .lf-rem.pop, .lf-pill.live i { animation: none !important; }
+  .lf-dart { transition: none; }
+}
+
+/* ---------- Phone layout for the final page ---------- */
+@media (max-width: 560px) {
+  .lf-stage { gap: 10px; }
+  .lf-pl { padding: 10px 8px 12px; }
+  .lf-chips { gap: 3px; flex-wrap: nowrap; min-width: 0; }
+  .lf-chip { min-width: 0; flex: 1 1 0; font-size: 0.9rem; padding: 2px 0; }
+  .lf-chips .lf-sum { font-size: 0.95rem; margin-left: 0; flex: none; }
+  .lf-met { gap: 4px; }
+  .lf-m { min-width: 0; padding: 4px 2px; }
+  .lf-m span { font-size: 0.58rem; letter-spacing: 0.04em; }
+  .lf-m b { font-size: 1rem; }
+  .lf-rem { font-size: clamp(3rem, 15vw, 5rem); }
+}
+
+</style>
+</head>
+<body>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="./">NoA <b>Ignite</b><span class="brand-x"> Darts</span></a>
+    <nav aria-label="Pages">
+      <ul>
+        <li><a href="../">Bracket</a></li>
+        <li><a href="../dashboard/">Dashboard</a></li>
+        <li><a class="here" href="./" aria-current="page">Final</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main>
+  <section id="live">
+    <div class="lf-wrap" id="lfRoot"></div>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <span><b>NoA Ignite Dart Championship</b> · The final</span>
+    <span>TV screen: add <b>#tv</b> to the address · Referee: <b>#ref</b> · Rehearsal: <b>#practice</b></span>
+    <button class="linkbtn" id="signOut" type="button" hidden>Sign out</button>
+  </div>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="../config.js"></script>
+<script>
+(function () {
+  'use strict';
+  /* Link between the final page and Supabase: reads and writes the scoreboard (table final_state),
+     signs the referee in, and reads the bracket (table tournaments) so the finalists can be filled in. */
+  function $(s) { return document.querySelector(s); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  var sb = null, session = null, canEdit = false, editing = false, tourn = {}, liveDbCache = null;
+
+  /* ---------- Toast ---------- */
+  var toastEl = $('#toast'), toastTimer = null;
+  function toast(msg, bad) {
+    toastEl.textContent = msg; toastEl.className = 'toast show' + (bad ? ' bad' : '');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.className = 'toast'; }, 4200);
+  }
+  function refresh() { if (window.NoAHooks && window.NoAHooks.render) { try { window.NoAHooks.render(); } catch (e) { } } }
+
+  /* ---------- Bracket model (same rules as the main page), used only to find the finalists ---------- */
+  function nextPow2(n) { var p = 4; while (p < n) { p *= 2; } return p; }
+  function makeModel(N) {
+    N = Math.max(4, Math.min(64, parseInt(N, 10) || 4));
+    var P = nextPow2(N), M1 = P / 4, b = P - N, byeCount = { A: Math.ceil(b / 2), B: Math.floor(b / 2) }, sides = [];
+    ['A', 'B'].forEach(function (L) {
+      var bc = byeCount[L], real = M1 - bc, n = 1, r1 = [], prev = [], i, id;
+      for (i = 0; i < real; i++) { id = L + (n++); r1.push({ id: id, a: { k: 'n', key: id + 'a' }, b: { k: 'n', key: id + 'b' } }); }
+      var rounds = [{ matches: r1 }];
+      prev = r1.map(function (m) { return { k: 'w', m: m.id }; });
+      for (i = 0; i < bc; i++) { prev.push({ k: 'n', key: L + 'b' + (i + 1) }); }
+      while (prev.length > 1) {
+        var cur = [];
+        for (i = 0; i < prev.length; i += 2) { id = L + (n++); cur.push({ id: id, a: prev[i], b: prev[i + 1] }); }
+        rounds.push({ matches: cur });
+        prev = cur.map(function (m) { return { k: 'w', m: m.id }; });
+      }
+      sides.push({ rounds: rounds, top: prev[0] });
+    });
+    return { sides: sides, final: { id: 'F', a: sides[0].top, b: sides[1].top }, bronze: { id: 'BR', a: { k: 'l', m: sides[0].top.m }, b: { k: 'l', m: sides[1].top.m } } };
+  }
+  function compute(t) {
+    var M = makeModel(t.playerCount), names = t.names || {}, res = t.res || {}, out = {};
+    function entry(ref) {
+      if (ref.k === 'n') { var nm = String(names[ref.key] || '').trim(); return { name: nm, ph: !nm }; }
+      var src = out[ref.m];
+      if (ref.k === 'w') { return src.wName ? { name: src.wName, ph: false } : { name: '', ph: true }; }
+      return src.lName ? { name: src.lName, ph: false } : { name: '', ph: true };
+    }
+    function run(def) {
+      var a = entry(def.a), b = entry(def.b), rec = res[def.id], ok = !!(rec && rec.p && rec.p[0] === a.name && rec.p[1] === b.name && !a.ph && !b.ph);
+      var w = (ok && (rec.w === 'a' || rec.w === 'b')) ? rec.w : '';
+      out[def.id] = { a: a, b: b, w: w, wName: w ? (w === 'a' ? a.name : b.name) : '', lName: w ? (w === 'a' ? b.name : a.name) : '' };
+    }
+    M.sides.forEach(function (s) { s.rounds.forEach(function (rd) { rd.matches.forEach(run); }); });
+    run(M.final); run(M.bronze);
+    return { matches: out };
+  }
+  // The final belongs to the latest tournament.
+  function latest() {
+    var ids = Object.keys(tourn).sort(function (a, b) { return ((tourn[a].order || 0) - (tourn[b].order || 0)) || a.localeCompare(b); });
+    return ids.length ? tourn[ids[ids.length - 1]] : null;
+  }
+  function loadBracket() {
+    if (!sb) { return; }
+    sb.from('tournaments').select('id,data').then(function (r) {
+      if (r.error || !r.data) { return; }
+      var items = {};
+      r.data.forEach(function (row) { var t = clone(row.data || {}); if (t.playerCount && t.names) { t.id = row.id; t.res = t.res || {}; items[row.id] = t; } });
+      tourn = items;
+    }).catch(function () { });
+  }
+
+  /* ---------- final_state through Supabase ---------- */
+  function makeLiveDb() {
+    function row(r) { return { exists: !!(r && r.data), data: function () { return r && r.data ? r.data.data : undefined; } }; }
+    return {
+      doc: function (path) {
+        var id = String(path).split('/').pop();
+        var ref = {
+          get: function () {
+            return sb.from('final_state').select('id,data').eq('id', id).maybeSingle().then(function (r) { if (r.error) { throw r.error; } return row(r); });
+          },
+          set: function (d) {
+            return sb.from('final_state').upsert({ id: id, data: d, updated_at: new Date().toISOString() }).select().then(function (r) {
+              if (r.error) { throw r.error; }
+              if (r.data && !r.data.length) { throw new Error('row-level security: nothing was saved'); }
+            });
+          },
+          onSnapshot: function (cb, errCb) {
+            var last = null, alive = true, ch = null, timer = null;
+            function push(snap) { var key = JSON.stringify(snap.data()); if (key === last) { return; } last = key; cb(snap); }
+            function poll() {
+              if (!alive || document.hidden) { return; }
+              ref.get().then(function (snap) { if (alive) { push(snap); } }, function (e) { if (alive && last === null && errCb) { errCb(e); } });
+            }
+            try {
+              ch = sb.channel('final-' + id + '-' + Math.random().toString(36).slice(2))
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'final_state', filter: 'id=eq.' + id }, function (p) {
+                  if (!alive) { return; }
+                  if (p && p.new && p.new.data) { push({ exists: true, data: function () { return p.new.data; } }); } else { poll(); }
+                }).subscribe();
+            } catch (e) { /* the polling below still keeps the page current */ }
+            poll();
+            timer = setInterval(poll, 3000);   // safety net if live updates are slow or not enabled
+            return function () { alive = false; clearInterval(timer); if (ch) { try { sb.removeChannel(ch); } catch (e) { } } };
+          }
+        };
+        return ref;
+      }
+    };
+  }
+
+  /* ---------- Referee login ---------- */
+  var loginEl = null, wantEdit = false;
+  function openLogin() {
+    if (!loginEl) {
+      loginEl = document.createElement('div');
+      loginEl.className = 'modal-ov'; loginEl.hidden = true;
+      loginEl.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="lgT">' +
+        '<div class="modal-h"><h3 id="lgT">Referee login</h3><button class="x" type="button" aria-label="Close">×</button></div>' +
+        '<div class="modal-b"><p>Sign in with your admin account to key in the darts.</p>' +
+        '<div class="fld"><label for="lgEmail">Email</label><input id="lgEmail" type="email" autocomplete="username"></div>' +
+        '<div class="fld"><label for="lgPass">Password</label><input id="lgPass" type="password" autocomplete="current-password"></div>' +
+        '<p class="form-err" id="lgErr" role="alert" hidden></p></div>' +
+        '<div class="modal-f"><button class="lf-btn ghost" type="button" id="lgCancel">Cancel</button><button class="lf-btn" type="button" id="lgGo">Sign in</button></div></div>';
+      document.body.appendChild(loginEl);
+      var close = function () { loginEl.hidden = true; };
+      loginEl.querySelector('.x').addEventListener('click', close);
+      $('#lgCancel').addEventListener('click', close);
+      loginEl.addEventListener('mousedown', function (e) { if (e.target === loginEl) { close(); } });
+      loginEl.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { e.stopPropagation(); close(); }
+        if (e.key === 'Enter') { e.preventDefault(); $('#lgGo').click(); }
+      });
+      $('#lgGo').addEventListener('click', function () {
+        var email = $('#lgEmail').value.trim(), pass = $('#lgPass').value, err = $('#lgErr'), btn = $('#lgGo');
+        if (!email || !pass) { err.textContent = 'Enter your email and password.'; err.hidden = false; return; }
+        btn.disabled = true; err.hidden = true; wantEdit = true;
+        sb.auth.signInWithPassword({ email: email, password: pass }).then(function (r) {
+          btn.disabled = false;
+          if (r.error) { wantEdit = false; err.textContent = 'Could not sign in. Check your email and password.'; err.hidden = false; return; }
+          $('#lgPass').value = ''; close();
+        }).catch(function () { btn.disabled = false; wantEdit = false; err.textContent = 'Could not reach the sign-in service. Try again.'; err.hidden = false; });
+      });
+    }
+    loginEl.hidden = false;
+    setTimeout(function () { $('#lgEmail').focus(); }, 30);
+  }
+  function setSession(s) {
+    session = s || null; canEdit = false;
+    $('#signOut').hidden = !session;
+    if (!session) { editing = false; refresh(); return; }
+    sb.from('admins').select('user_id').eq('user_id', session.user.id).maybeSingle().then(function (r) {
+      canEdit = !!(r && r.data);
+      if (canEdit && wantEdit) { editing = true; }
+      if (!canEdit && wantEdit) { toast('You are signed in, but this account is not an admin. Ask for it to be added to the admins table.', true); }
+      wantEdit = false;
+      refresh();
+    }).catch(function () { refresh(); });
+  }
+  $('#signOut').addEventListener('click', function () {
+    editing = false;
+    if (sb) { sb.auth.signOut().then(function () { toast('Signed out.'); }); }
+  });
+
+  /* ---------- What the scoreboard script talks to ---------- */
+  window.NoABridge = {
+    db: function () { if (!sb) { return null; } if (!liveDbCache) { liveDbCache = makeLiveDb(); } return liveDbCache; },
+    canEdit: function () { return canEdit; },
+    editing: function () { return editing; },
+    setEditing: function (v) { if (!canEdit) { return; } editing = !!v; },
+    requestLogin: function () {
+      if (!sb) { toast('The page is not connected to its database yet.', true); return; }
+      if (!session) { openLogin(); return; }
+      if (!canEdit) { toast('You are signed in, but this account is not an admin.', true); return; }
+      editing = true; refresh();
+    },
+    toast: toast,
+    finalists: function () {
+      var t = latest();
+      if (!t) { return null; }
+      try { var f = compute(t).matches.F; return { a: f.a.ph ? '' : f.a.name, b: f.b.ph ? '' : f.b.name, year: t.label }; } catch (e) { return null; }
+    },
+    saveFinalToBracket: function (winner, loser, score) {
+      var t = latest();
+      if (!t || !canEdit) { return { ok: false, msg: 'The bracket cannot be edited right now.' }; }
+      var f = compute(t).matches.F;
+      if (f.a.ph || f.b.ph) { return { ok: false, msg: 'The bracket does not have both finalists yet. Finish the semi-finals first.' }; }
+      var w = (f.a.name === winner && f.b.name === loser) ? 'a' : ((f.b.name === winner && f.a.name === loser) ? 'b' : '');
+      if (!w) { return { ok: false, msg: 'The player names in the live final do not match the finalists in the bracket.' }; }
+      var t2 = clone(t);
+      t2.res = t2.res || {};
+      t2.res.F = { p: [f.a.name, f.b.name], w: w, s: String(score || ''), n: '' };
+      t2.updatedAt = Date.now();
+      sb.from('tournaments').upsert({ id: t2.id, data: t2, updated_at: new Date().toISOString() }).select().then(function (r) {
+        if (r.error) { throw r.error; }
+        if (r.data && !r.data.length) { throw new Error('row-level security: nothing was saved'); }
+        tourn[t2.id] = t2;
+        toast('Result saved to the bracket.');
+      }).catch(function (e) { toast('Could not save to the bracket: ' + ((e && e.message) || 'unknown error'), true); });
+      return { ok: true, msg: 'Saving the result to the bracket…' };
+    }
+  };
+
+  /* ---------- Start ---------- */
+  var c = window.DART_CONFIG || {};
+  if (c.supabaseUrl && c.supabaseAnonKey && /^https:\/\//.test(c.supabaseUrl) && window.supabase && window.supabase.createClient) {
+    sb = window.supabase.createClient(c.supabaseUrl, c.supabaseAnonKey);
+    loadBracket();
+    setInterval(function () { if (!document.hidden) { loadBracket(); } }, 60000);
+    sb.auth.getSession().then(function (r) { if (r && r.data && r.data.session) { setSession(r.data.session); } });
+    sb.auth.onAuthStateChange(function (evt, s) { if (evt === 'INITIAL_SESSION') { return; } setSession(s); });
+  }
+})();
+
+</script>
+<script>
+/* NoA Ignite Dart Championship: live final.
+   Part 1 is a pure rules engine (501, double out, best of N legs) that replays a list of darts.
+   Part 2 is the page section: scoreboard, flying darts, referee console and TV mode.
+   The only link to the bracket page is window.NoABridge (see index.html). */
+(function () {
+  'use strict';
+
+  /* =====================================================================
+     Part 1. Engine
+     A dart is stored as one integer: multiplier * 100 + segment.
+     Miss = 0, single 20 = 120, double 16 = 216, treble 20 = 320, bull 25 = 125, bullseye 50 = 225.
+     The whole match is the list of darts, so undo is just removing the last one.
+     ===================================================================== */
+  var Engine = (function () {
+    var ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+
+    function code(m, s) { return m * 100 + s; }
+    function dec(c) { return { m: Math.floor(c / 100), s: c % 100 }; }
+    function valid(c) {
+      if (typeof c !== 'number' || c !== Math.floor(c) || c < 0) { return false; }
+      if (c === 0) { return true; }
+      var d = dec(c);
+      if (d.m < 1 || d.m > 3) { return false; }
+      if (d.s === 25) { return d.m <= 2; }
+      return d.s >= 1 && d.s <= 20;
+    }
+    function val(c) { var d = dec(c); return d.m * d.s; }
+    function label(c) {
+      var d = dec(c);
+      if (d.m === 0) { return 'MISS'; }
+      if (d.s === 25) { return d.m === 2 ? 'BULL' : '25'; }
+      return (d.m === 1 ? '' : d.m === 2 ? 'D' : 'T') + d.s;
+    }
+    function longLabel(c) {
+      var d = dec(c);
+      if (d.m === 0) { return 'Miss'; }
+      if (d.s === 25) { return d.m === 2 ? 'Bullseye' : 'Twenty-five'; }
+      return (d.m === 1 ? 'Single ' : d.m === 2 ? 'Double ' : 'Triple ') + d.s;
+    }
+
+    /* ---------- Checkout suggestions ---------- */
+    var FINAL_BAD = { 20: 0, 16: 1, 8: 2, 12: 3, 10: 3.2, 18: 4, 4: 5, 6: 6, 14: 7, 2: 8, 1: 9, 3: 10, 5: 11, 7: 12, 9: 13, 11: 14, 13: 15, 15: 16, 17: 17, 19: 5 };
+    var finals = [], finalByVal = {}, setups = [], s, m;
+    for (s = 1; s <= 20; s++) { finals.push(code(2, s)); finalByVal[2 * s] = code(2, s); }
+    finals.push(code(2, 25)); finalByVal[50] = code(2, 25);
+    for (s = 1; s <= 20; s++) { for (m = 1; m <= 3; m++) { setups.push(code(m, s)); } }
+    setups.push(code(1, 25)); setups.push(code(2, 25));
+    function setupBad(c) {
+      var d = dec(c);
+      if (d.s === 25) { return d.m === 2 ? 3 : 5; }
+      if (d.m === 3) { return 20 - d.s; }
+      if (d.m === 1) { return 1.5 + (20 - d.s) * 0.6; }
+      return 8 + (20 - d.s) * 0.5;
+    }
+    function finalBad(c) { var d = dec(c); return d.s === 25 ? 1.8 : FINAL_BAD[d.s]; }
+
+    function search(rem, k) {
+      var best = null, bc = 1e9, i, j, c, r1, r2, f, cost;
+      if (k === 1) { return finalByVal[rem] ? [finalByVal[rem]] : null; }
+      for (i = 0; i < setups.length; i++) {
+        r1 = rem - val(setups[i]);
+        if (k === 2) {
+          f = finalByVal[r1];
+          if (f) {
+            cost = setupBad(setups[i]) + finalBad(f) - 0.001 * val(setups[i]);
+            if (cost < bc) { bc = cost; best = [setups[i], f]; }
+          }
+        } else {
+          for (j = 0; j < setups.length; j++) {
+            r2 = r1 - val(setups[j]);
+            f = finalByVal[r2];
+            if (f) {
+              cost = setupBad(setups[i]) + setupBad(setups[j]) + finalBad(f) - 0.001 * (val(setups[i]) * 2 + val(setups[j]));
+              if (cost < bc) { bc = cost; best = [setups[i], setups[j], f]; }
+            }
+          }
+        }
+      }
+      return best;
+    }
+    var coCache = {};
+    function checkout(rem, n) {
+      if (rem < 2 || rem > 170 || n < 1) { return null; }
+      n = Math.min(3, n);
+      var key = rem + '_' + n;
+      if (Object.prototype.hasOwnProperty.call(coCache, key)) { return coCache[key]; }
+      var res = null, k;
+      for (k = 1; k <= n && !res; k++) { res = search(rem, k); }
+      coCache[key] = res;
+      return res;
+    }
+
+    /* ---------- Replaying the match ---------- */
+    function mkStats() { return { darts: 0, points: 0, visits: 0, hi: 0, ton: 0, ton40: 0, t180: 0, bestOut: 0, dAtt: 0, dHit: 0 }; }
+    function newLeg(starter, start) {
+      return { starter: starter, rem: [start, start], turn: starter, visit: [], visitIdx: [], vStart: start, darts: [0, 0], pts: [0, 0] };
+    }
+    function sum(a) { var t = 0; for (var i = 0; i < a.length; i++) { t += val(a[i]); } return t; }
+
+    function simulate(doc) {
+      var start = doc.start || 501, win = doc.legsToWin || 2;
+      var first = doc.first === 1 ? 1 : 0;
+      var darts = (doc.darts || []).filter(valid);
+      var legsWon = [0, 0], legs = [], events = [], stats = [mkStats(), mkStats()];
+      var legNo = 1, starter = first, leg = newLeg(starter, start);
+      var over = false, winner = -1, lastVisit = [null, null];
+
+      for (var i = 0; i < darts.length; i++) {
+        if (over) { break; }
+        var c = darts[i], d = dec(c), v = d.m * d.s, p = leg.turn, rem = leg.rem[p];
+        if (leg.darts[0] + leg.darts[1] === 0) { lastVisit = [null, null]; }
+        if (leg.visit.length === 0) { leg.vStart = rem; }
+        var nr = rem - v;
+        var bust = nr < 0 || nr === 1 || (nr === 0 && d.m !== 2);
+        var out = nr === 0 && d.m === 2;
+        var att = (rem >= 2 && rem <= 40 && rem % 2 === 0) || rem === 50;
+        stats[p].darts++; leg.darts[p]++;
+        if (att) { stats[p].dAtt++; }
+        leg.visit.push(c); leg.visitIdx.push(i);
+        var ev = {
+          i: i, c: c, p: p, leg: legNo, n: leg.visit.length, bust: bust, out: out, v: v,
+          rem: bust ? leg.vStart : nr, visitEnd: false, visitTotal: 0, visitIdx: null,
+          legWin: false, matchWin: false
+        };
+        var ended = false;
+        if (bust) { ended = true; leg.rem[p] = leg.vStart; }
+        else {
+          leg.rem[p] = nr;
+          if (out || leg.visit.length === 3) { ended = true; }
+        }
+        if (ended) {
+          var scored = bust ? 0 : sum(leg.visit);
+          stats[p].points += scored; stats[p].visits++; leg.pts[p] += scored;
+          if (scored > stats[p].hi) { stats[p].hi = scored; }
+          if (scored >= 100) { stats[p].ton++; }
+          if (scored >= 140) { stats[p].ton40++; }
+          if (scored === 180) { stats[p].t180++; }
+          ev.visitEnd = true; ev.visitTotal = scored; ev.visitIdx = leg.visitIdx.slice();
+          lastVisit[p] = { codes: leg.visit.slice(), scored: scored, bust: bust };
+          if (out) {
+            stats[p].dHit++;
+            if (leg.vStart > stats[p].bestOut) { stats[p].bestOut = leg.vStart; }
+            legsWon[p]++; ev.legWin = true;
+            legs.push({ no: legNo, winner: p, starter: leg.starter, darts: leg.darts.slice(), pts: leg.pts.slice(), out: leg.vStart });
+            if (legsWon[p] >= win) { over = true; winner = p; ev.matchWin = true; }
+            else { legNo++; starter = 1 - starter; leg = newLeg(starter, start); }
+          } else { leg.visit = []; leg.visitIdx = []; leg.turn = 1 - p; }
+        }
+        events.push(ev);
+      }
+
+      var avg = [0, 0], legAvg = [0, 0];
+      for (var q = 0; q < 2; q++) {
+        var partial = (!over && leg.turn === q) ? sum(leg.visit) : 0;
+        avg[q] = stats[q].darts ? (stats[q].points + partial) / stats[q].darts * 3 : 0;
+        legAvg[q] = leg.darts[q] ? (leg.pts[q] + partial) / leg.darts[q] * 3 : 0;
+      }
+      return {
+        start: start, win: win, legsWon: legsWon, legNo: legNo, starter: leg.starter, rem: leg.rem.slice(), turn: leg.turn,
+        visit: leg.visit.slice(), visitIdx: leg.visitIdx.slice(), dartsLeft: over ? 0 : 3 - leg.visit.length,
+        over: over, winner: winner, stats: stats, legs: legs, events: events, lastVisit: lastVisit, avg: avg, legAvg: legAvg,
+        legDarts: leg.darts.slice(), thrown: events.length
+      };
+    }
+
+    return { ORDER: ORDER, code: code, dec: dec, valid: valid, val: val, label: label, longLabel: longLabel, checkout: checkout, simulate: simulate };
+  })();
+
+  window.LiveFinal = { Engine: Engine };
+
+  /* =====================================================================
+     Part 2. The page section
+     ===================================================================== */
+  var root = document.getElementById('lfRoot');
+  if (!root) { return; }
+
+  /* Dashboard mode: the same scoreboard as a read-only slide inside the dashboard (set window.NoADash before this script). */
+  var DASH = !!window.NoADash;
+  var NS = 'http://www.w3.org/2000/svg';
+  var MAGENTA = '#FF00A0', YELLOW = '#FFFF00';
+  var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var ORDER = Engine.ORDER;
+
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function esc(t) {
+    return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function bridge() { return window.NoABridge || null; }
+  function toast(msg, bad) { var b = bridge(); if (b && b.toast) { b.toast(msg, bad); } }
+  function fmt1(x) { return x ? x.toFixed(1) : '0.0'; }
+
+  /* ---------- State ---------- */
+  var S = {
+    doc: null, sim: null, loaded: false, failed: false, mult: 1, buf: '',
+    practice: false, tv: false, ref: false, editing: false, canEdit: false, dbReady: false,
+    pending: 0, syncMsg: '', syncBad: false, resetArmed: false, autoEdited: false
+  };
+
+  function parseHash() {
+    var t = (location.hash || '').slice(1).toLowerCase().split('-');
+    return { tv: !DASH && t.indexOf('tv') > -1, ref: !DASH && t.indexOf('ref') > -1, practice: t.indexOf('practice') > -1 };
+  }
+  function docPath() { return 'final/' + (S.practice ? 'practice' : 'match'); }
+
+  function defaultDoc() {
+    var f = bridge() && bridge().finalists ? bridge().finalists() : null;
+    return {
+      names: [f && f.a ? f.a : 'Finalist A', f && f.b ? f.b : 'Finalist B'],
+      first: 0, legsToWin: 2, start: 501, darts: [], rev: 0
+    };
+  }
+  function normDoc(d) {
+    var def = defaultDoc();
+    d = d && typeof d === 'object' ? d : {};
+    var names = Array.isArray(d.names) ? d.names : [];
+    return {
+      names: [String(names[0] || def.names[0]).slice(0, 40), String(names[1] || def.names[1]).slice(0, 40)],
+      first: d.first === 1 ? 1 : 0,
+      legsToWin: Math.max(1, Math.min(5, parseInt(d.legsToWin, 10) || 2)),
+      start: parseInt(d.start, 10) || 501,
+      darts: Array.isArray(d.darts) ? d.darts.filter(Engine.valid) : [],
+      rev: parseInt(d.rev, 10) || 0,
+      updatedAt: parseInt(d.updatedAt, 10) || 0
+    };
+  }
+  function nm(p) { return (S.doc && S.doc.names[p]) || ('Player ' + (p + 1)); }
+  function editingNow() { return S.editing && S.canEdit && S.dbReady; }
+
+  /* =====================================================================
+     Structure (built once)
+     ===================================================================== */
+  var TROPHY = '<svg viewBox="0 0 84 96" fill="none" stroke="#FFFF00" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M22 8h40v26a20 20 0 0 1-40 0z"/><path d="M22 14H8c0 14 6 22 16 24"/><path d="M62 14h14c0 14-6 22-16 24"/>' +
+    '<path d="M42 54v18"/><path d="M28 88h28"/><path d="M32 72h20v16H32z"/></svg>';
+
+  function panelHtml(p) {
+    return '<article class="lf-pl ' + (p ? 'b' : 'a') + '" id="lfPl' + p + '">' +
+      '<div class="lf-ph"><div class="lf-tags" id="lfTg' + p + '"></div>' +
+      '<div class="lf-legs"><b id="lfLg' + p + '">0</b><small>Legs</small></div></div>' +
+      '<h3 class="lf-pn" id="lfNm' + p + '"></h3>' +
+      '<div class="lf-rem" id="lfRm' + p + '">501</div>' +
+      '<div class="lf-chips" id="lfCh' + p + '"></div>' +
+      '<div class="lf-co"><span>Checkout</span><b id="lfCo' + p + '" class="none">–</b></div>' +
+      '<div class="lf-met"><div class="lf-m"><span>Avg</span><b id="lfAv' + p + '">0.0</b></div>' +
+      '<div class="lf-m"><span>Leg avg</span><b id="lfLa' + p + '">0.0</b></div>' +
+      '<div class="lf-m"><span>Last</span><b id="lfLs' + p + '">–</b></div></div></article>';
+  }
+
+  function adminHtml() {
+    var nums = '', i;
+    for (i = 1; i <= 20; i++) { nums += '<button class="lf-kb" type="button" data-num="' + i + '">' + i + '</button>'; }
+    return '<section class="lf-admin" id="lfAdmin" hidden>' +
+      '<div class="lf-adtop"><div class="lf-adnote" id="lfAdNote"></div><div class="lf-sync" id="lfSync"></div></div>' +
+      '<div class="lf-adbody"><div>' +
+      '<div class="lf-mult" role="group" aria-label="Multiplier">' +
+      '<button type="button" data-mult="1">Single</button><button type="button" data-mult="2">Double</button><button type="button" data-mult="3">Triple</button></div>' +
+      '<div class="lf-grid" id="lfGrid">' + nums + '</div></div>' +
+      '<div class="lf-side"><button class="lf-kb" type="button" data-sp="sb">25</button><button class="lf-kb" type="button" data-sp="db">Bull 50</button>' +
+      '<button class="lf-kb miss" type="button" data-sp="miss">Miss</button>' +
+      '<button class="lf-kb undo" type="button" data-sp="undo" id="lfUndo">Undo last dart</button>' +
+      '<div class="lf-hint">Keyboard: s / d / t pick the multiplier, type a number and press Enter, m = miss, u = undo.</div></div></div>' +
+      '<div class="lf-last" id="lfLast"></div>' +
+      '<div class="lf-btns" id="lfEndBtns"></div>' +
+      '<details class="lf-setup" id="lfSetup"><summary>Match setup</summary><div class="lf-setup-b">' +
+      '<div class="lf-two"><div class="lf-fld"><label for="lfInA">Player 1 (left, magenta)</label><input id="lfInA" type="text" maxlength="40"></div>' +
+      '<div class="lf-fld"><label for="lfInB">Player 2 (right, yellow)</label><input id="lfInB" type="text" maxlength="40"></div></div>' +
+      '<div class="lf-two"><div class="lf-fld"><label for="lfInFirst">Throws first in leg 1</label><select id="lfInFirst"></select><small id="lfInFirstNote"></small></div>' +
+      '<div class="lf-fld"><label>Format</label><div style="padding:8px 0;color:#e6e6ee">First to 2 legs · 501 · double out</div></div></div>' +
+      '<div class="lf-btns"><button class="lf-btn sm" type="button" data-act="savenames">Save setup</button>' +
+      '<button class="lf-btn sm ghost" type="button" data-act="usebracket">Use finalists from the bracket</button>' +
+      '<button class="lf-btn sm danger" type="button" data-act="reset" id="lfReset">Reset match</button></div>' +
+      '<div class="lf-last" id="lfLinks"></div></div></details></section>';
+  }
+
+  function buildDom() {
+    root.innerHTML =
+      '<div class="lf-head"><div><span class="eyebrow y">Grand final · live</span><h2>Final live</h2></div>' +
+      '<div class="lf-headr"><span class="lf-pill" id="lfPill"><i></i><span id="lfPillT"></span></span>' +
+      '<button class="lf-btn sm ghost" type="button" id="lfRefBtn" hidden>Referee mode</button>' +
+      '<button class="lf-btn sm ghost" type="button" id="lfTvBtn">TV mode</button>' +
+      '<button class="lf-btn sm ghost" type="button" id="lfSiteBtn" hidden>Full site</button></div></div>' +
+      '<div class="lf-banner" id="lfBanner" hidden></div>' +
+      '<div class="lf-stage" id="lfStage">' + panelHtml(0) +
+      '<div class="lf-mid"><div class="lf-fmt">The final · first to 2 legs · double out</div><div class="lf-legno" id="lfLegNo">Leg 1</div>' +
+      '<div class="lf-boardbox" id="lfBoxWrap"><svg id="lfBoard" viewBox="-130 -130 260 260" role="img" aria-label="Dartboard with the darts of the current visit"></svg>' +
+      '<div class="lf-fx" id="lfFx"></div></div>' +
+      '<div class="lf-vt" id="lfVt"></div><div class="lf-turn" id="lfTurn"></div></div>' +
+      panelHtml(1) + adminHtml() + '</div>' +
+      '<div class="lf-stats" id="lfStats"></div>';
+
+    var champ = document.createElement('div');
+    champ.className = 'lf-champ'; champ.id = 'lfChamp'; champ.hidden = true;
+    document.body.appendChild(champ);
+    var cv = document.createElement('canvas'); cv.id = 'lfConfetti'; document.body.appendChild(cv);
+    var sr = document.createElement('div'); sr.className = 'lf-sr'; sr.id = 'lfSr'; sr.setAttribute('aria-live', 'polite'); document.body.appendChild(sr);
+    var tvx = document.createElement('button');
+    tvx.className = 'lf-btn sm ghost lf-tvx'; tvx.id = 'lfTvx'; tvx.type = 'button'; tvx.textContent = 'Exit TV mode';
+    document.body.appendChild(tvx);
+  }
+  buildDom();
+
+  /* ---------- Dartboard ---------- */
+  var R = { bull50: 5.5, bull25: 12.5, tripleIn: 54, tripleOut: 64, doubleIn: 90, doubleOut: 100 };
+  function pt(r, deg) { var t = deg * Math.PI / 180; return [r * Math.sin(t), -r * Math.cos(t)]; }
+  function band(r1, r2, a1, a2) {
+    var p1 = pt(r2, a1), p2 = pt(r2, a2), p3 = pt(r1, a2), p4 = pt(r1, a1);
+    function f(n) { return n.toFixed(2); }
+    return 'M' + f(p1[0]) + ' ' + f(p1[1]) + 'A' + r2 + ' ' + r2 + ' 0 0 1 ' + f(p2[0]) + ' ' + f(p2[1]) +
+      'L' + f(p3[0]) + ' ' + f(p3[1]) + 'A' + r1 + ' ' + r1 + ' 0 0 0 ' + f(p4[0]) + ' ' + f(p4[1]) + 'Z';
+  }
+  function boardMarkup() {
+    var out = '<circle r="108" fill="#0c0c0e" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>', i, nums = '', wires = '';
+    for (i = 0; i < 20; i++) {
+      var a1 = i * 18 - 9, a2 = i * 18 + 9, even = i % 2 === 0;
+      var sFill = even ? '#17171a' : '#27272c', dFill = even ? '#FF00A0' : '#7a0050', tFill = even ? '#FFFF00' : '#7a7a00';
+      out += '<path d="' + band(R.bull25, R.tripleIn, a1, a2) + '" fill="' + sFill + '"/>' +
+        '<path d="' + band(R.tripleOut, R.doubleIn, a1, a2) + '" fill="' + sFill + '"/>' +
+        '<path d="' + band(R.tripleIn, R.tripleOut, a1, a2) + '" fill="' + tFill + '"/>' +
+        '<path d="' + band(R.doubleIn, R.doubleOut, a1, a2) + '" fill="' + dFill + '"/>';
+      var p = pt(117, i * 18);
+      nums += '<text x="' + p[0].toFixed(2) + '" y="' + p[1].toFixed(2) + '" text-anchor="middle" dominant-baseline="central" fill="#fff" font-family="Barlow Condensed, Arial Narrow, Arial, sans-serif" font-weight="800" font-size="13">' + ORDER[i] + '</text>';
+      var w1 = pt(R.bull25, i * 18 + 9), w2 = pt(R.doubleOut, i * 18 + 9);
+      wires += '<line x1="' + w1[0].toFixed(2) + '" y1="' + w1[1].toFixed(2) + '" x2="' + w2[0].toFixed(2) + '" y2="' + w2[1].toFixed(2) + '" stroke="rgba(255,255,255,0.3)" stroke-width="0.5"/>';
+    }
+    out += '<circle r="' + R.bull25 + '" fill="#f2f2f2"/><circle r="' + R.bull50 + '" fill="#FF3333"/>';
+    [R.bull25, R.tripleIn, R.tripleOut, R.doubleIn, R.doubleOut].forEach(function (r) {
+      wires += '<circle r="' + r + '" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="0.6"/>';
+    });
+    return out + '<g style="pointer-events:none">' + wires + '</g>' + nums + '<g id="lfDarts"></g><g id="lfMarks"></g>';
+  }
+  var boardEl = $('#lfBoard');
+  boardEl.innerHTML = boardMarkup();
+  var dartLayer = $('#lfDarts'), markLayer = $('#lfMarks');
+
+  /* Same dart index and value always lands on the same spot, so every screen shows the same board. */
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function landing(ev) {
+    var d = Engine.dec(ev.c), rnd = rng(ev.i * 7919 + ev.c * 104729 + 13), r, a;
+    if (d.m === 0) { a = rnd() * 360; r = 114 + rnd() * 10; return { p: pt(r, a), miss: true }; }
+    if (d.s === 25) {
+      a = rnd() * 360;
+      r = d.m === 2 ? rnd() * 3.2 : 7.2 + rnd() * 4.2;
+      return { p: pt(r, a), miss: false };
+    }
+    a = ORDER.indexOf(d.s) * 18 + (rnd() - 0.5) * 11;
+    if (d.m === 3) { r = 55.2 + rnd() * 7.6; }
+    else if (d.m === 2) { r = 91.5 + rnd() * 7; }
+    else if (rnd() < 0.72) { r = 67 + rnd() * 20; }
+    else { r = 20 + rnd() * 30; }
+    return { p: pt(r, a), miss: false };
+  }
+
+  function makeDart(color) {
+    var g = document.createElementNS(NS, 'g');
+    g.setAttribute('class', 'lf-dart');
+    g.innerHTML = '<line x1="0" y1="0" x2="0" y2="-12" stroke="#d9d9e2" stroke-width="2.8" stroke-linecap="round"/>' +
+      '<line x1="0" y1="-12" x2="0" y2="-19" stroke="#6b6b78" stroke-width="1.4" stroke-linecap="round"/>' +
+      '<path d="M0 -17 L-5.5 -26 L-3.5 -32 L0 -23 Z" fill="' + color + '"/>' +
+      '<path d="M0 -17 L5.5 -26 L3.5 -32 L0 -23 Z" fill="' + color + '" opacity="0.7"/>' +
+      '<circle r="1.2" fill="#ffffff"/>';
+    return g;
+  }
+  function place(g, x, y, rot, scale) {
+    g.setAttribute('transform', 'translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ') rotate(' + rot.toFixed(2) + ') scale(' + scale.toFixed(3) + ')');
+  }
+  function tween(ms, fn, done) {
+    if (reduce) { fn(1); if (done) { done(); } return; }
+    var t0 = null;
+    function step(now) {
+      if (t0 === null) { t0 = now; }
+      var t = Math.min(1, (now - t0) / ms);
+      fn(t);
+      if (t < 1) { requestAnimationFrame(step); } else if (done) { done(); }
+    }
+    requestAnimationFrame(step);
+  }
+  function colorOf(p) { return p ? YELLOW : MAGENTA; }
+
+  /* ---------- Darts on the board ---------- */
+  var boardEls = {};   // dart index -> svg group
+  var hold = null;     // darts of a finished visit that stay on the board for a moment
+  var fxTimer = null, vtText = '';
+  var LAND_MS = 420;
+
+  function placeStatic(i) {
+    var ev = S.sim.events[i];
+    if (!ev || ev.c === 0) { return; }
+    var l = landing(ev), g = makeDart(colorOf(ev.p));
+    place(g, l.p[0], l.p[1], 20, 0.9);
+    dartLayer.appendChild(g);
+    boardEls[i] = g;
+  }
+  function removeDart(k) {
+    var g = boardEls[k];
+    delete boardEls[k];
+    if (!g) { return; }
+    g.style.opacity = '0';
+    setTimeout(function () { if (g.parentNode) { g.parentNode.removeChild(g); } }, 280);
+  }
+  function syncBoard() {
+    var want = {}, sim = S.sim;
+    sim.visitIdx.forEach(function (i) { if (sim.events[i] && sim.events[i].c !== 0) { want[i] = 1; } });
+    if (hold) { hold.idxs.forEach(function (i) { want[i] = 1; }); }
+    Object.keys(boardEls).forEach(function (k) { if (!want[k]) { removeDart(k); } });
+    Object.keys(want).forEach(function (k) { if (!boardEls[k]) { placeStatic(+k); } });
+  }
+  function clearHold() {
+    if (!hold) { return; }
+    clearTimeout(hold.timer);
+    hold = null;
+    vtText = '';
+    renderMid();
+    syncBoard();
+  }
+
+  function startFlight(ev, delay) {
+    var l = landing(ev), g = makeDart(colorOf(ev.p)), rnd = rng(ev.i * 31 + 7);
+    g.style.opacity = '0';
+    dartLayer.appendChild(g);
+    if (!l.miss) { boardEls[ev.i] = g; }
+    var sx = l.p[0] * 0.5 + (rnd() - 0.5) * 70, sy = 250;
+    var rot0 = 6 + rnd() * 6, rot1 = 18 + rnd() * 8;
+    setTimeout(function () {
+      g.style.opacity = '1';
+      tween(LAND_MS, function (t) {
+        var e = 1 - Math.pow(1 - t, 3);
+        var x = sx + (l.p[0] - sx) * e, y = sy + (l.p[1] - sy) * e - 26 * Math.sin(Math.PI * t) * (1 - t);
+        place(g, x, y, rot0 + (rot1 - rot0) * e, 2.8 + (0.9 - 2.8) * e);
+      }, function () {
+        if (l.miss) { missFall(g, l.p, rot1); } else { impact(g, ev, l.p, rot1); }
+        landed(ev);
+      });
+    }, delay);
+  }
+  function impact(g, ev, p, rot1) {
+    tween(340, function (t) {
+      var w = 6 * Math.exp(-5 * t) * Math.sin(t * 22);
+      place(g, p[0], p[1], rot1 + w, 0.9 * (1 + 0.12 * Math.exp(-7 * t)));
+    });
+    var ring = document.createElementNS(NS, 'circle');
+    ring.setAttribute('fill', 'none'); ring.setAttribute('stroke', colorOf(ev.p)); ring.setAttribute('stroke-width', '1.6');
+    ring.setAttribute('cx', p[0].toFixed(2)); ring.setAttribute('cy', p[1].toFixed(2));
+    markLayer.appendChild(ring);
+    tween(520, function (t) { ring.setAttribute('r', (2 + 16 * t).toFixed(2)); ring.setAttribute('opacity', (0.9 * (1 - t)).toFixed(2)); }, function () { ring.remove(); });
+    var tx = document.createElementNS(NS, 'text');
+    tx.textContent = Engine.label(ev.c);
+    tx.setAttribute('x', p[0].toFixed(2)); tx.setAttribute('text-anchor', 'middle');
+    tx.setAttribute('fill', '#ffffff'); tx.setAttribute('stroke', '#000'); tx.setAttribute('stroke-width', '2.2'); tx.setAttribute('paint-order', 'stroke');
+    tx.setAttribute('font-family', 'Barlow Condensed, Arial Narrow, Arial, sans-serif'); tx.setAttribute('font-weight', '900'); tx.setAttribute('font-style', 'italic'); tx.setAttribute('font-size', '15');
+    markLayer.appendChild(tx);
+    tween(1000, function (t) { tx.setAttribute('y', (p[1] - 16 - 16 * t).toFixed(2)); tx.setAttribute('opacity', (t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4).toFixed(2)); }, function () { tx.remove(); });
+  }
+  function missFall(g, p, rot) {
+    var tx = document.createElementNS(NS, 'text');
+    tx.textContent = 'MISS';
+    tx.setAttribute('x', p[0].toFixed(2)); tx.setAttribute('y', (p[1] - 12).toFixed(2)); tx.setAttribute('text-anchor', 'middle');
+    tx.setAttribute('fill', '#a4a4b0'); tx.setAttribute('stroke', '#000'); tx.setAttribute('stroke-width', '2'); tx.setAttribute('paint-order', 'stroke');
+    tx.setAttribute('font-family', 'Barlow Condensed, Arial Narrow, Arial, sans-serif'); tx.setAttribute('font-weight', '900'); tx.setAttribute('font-style', 'italic'); tx.setAttribute('font-size', '14');
+    markLayer.appendChild(tx);
+    tween(800, function (t) { tx.setAttribute('opacity', (1 - t).toFixed(2)); }, function () { tx.remove(); });
+    tween(560, function (t) { place(g, p[0] + 10 * t, p[1] + 150 * t * t, rot + 110 * t, 0.9); g.style.opacity = String(1 - t * t); }, function () { g.remove(); });
+  }
+
+  /* ---------- Effects when a dart has landed ---------- */
+  function emit(type, detail) {
+    try { window.dispatchEvent(new CustomEvent('noa-dart', { detail: { type: type, ev: detail, names: S.doc.names.slice(), practice: S.practice } })); } catch (e) { }
+  }
+  function showFx(kind, title, sub) {
+    var fx = $('#lfFx');
+    fx.innerHTML = '<div class="lf-fxin ' + kind + '"><div class="lf-fxt">' + esc(title) + '</div><div class="lf-fxs">' + esc(sub) + '</div></div>';
+    clearTimeout(fxTimer);
+    fxTimer = setTimeout(function () { fx.innerHTML = ''; }, 3000);
+  }
+  function landed(ev) {
+    emit('dart', ev);
+    var sr = $('#lfSr');
+    if (sr) { sr.textContent = nm(ev.p) + ' ' + Engine.longLabel(ev.c) + '. ' + ev.rem + ' remaining.'; }
+    if (!ev.visitEnd) { return; }
+    emit('visit', ev);
+    vtText = nm(ev.p) + ' · ' + (ev.bust ? 'BUST' : ev.visitTotal);
+    var vt = $('#lfVt');
+    vt.textContent = vtText; vt.className = 'lf-vt' + (ev.bust ? ' bust' : '');
+    if (ev.matchWin) {
+      showFx('shot', 'Game shot', nm(ev.p) + ' wins the final');
+      setTimeout(function () { showChampion(true); }, 1700);
+    } else if (ev.legWin) { showFx('shot', 'Game shot', nm(ev.p) + ' takes leg ' + ev.leg); }
+    else if (ev.bust) { showFx('bust', 'Bust', nm(ev.p) + ' stays on ' + ev.rem); }
+    else if (ev.visitTotal === 180) { showFx('s180', '180', 'One hundred and eighty!'); }
+  }
+
+  function planAnimations(oldSim, newSim) {
+    if (!oldSim) { return []; }
+    var o = oldSim.events.length, n = newSim.events.length, i;
+    if (n <= o || n - o > 6) { return []; }
+    for (i = 0; i < o; i++) { if (oldSim.events[i].c !== newSim.events[i].c) { return []; } }
+    return newSim.events.slice(o);
+  }
+  function startAnimations(evs, base) {
+    evs.forEach(function (ev, k) {
+      if (ev.n === 1) { clearHold(); }
+      var delay = (reduce ? 0 : k * 160) + (base || 0);
+      startFlight(ev, delay);
+      if (ev.visitEnd) {
+        if (hold) { clearTimeout(hold.timer); }
+        var special = ev.legWin || ev.bust || ev.visitTotal === 180;
+        hold = { idxs: ev.visitIdx.filter(function (i) { return S.sim.events[i].c !== 0; }), timer: null };
+        hold.timer = setTimeout(clearHold, delay + LAND_MS + (special ? 5200 : 3800));
+      }
+    });
+  }
+
+  /* ---------- Champion overlay ---------- */
+  function showChampion(withConfetti) {
+    var sim = S.sim;
+    if (!sim.over) { return; }
+    var ov = $('#lfChamp');
+    ov.innerHTML = '<div class="lf-champ-card">' + TROPHY + '<div class="lf-champ-k">Champion</div><div class="lf-champ-n">' + esc(nm(sim.winner)) + '</div>' +
+      '<div class="lf-champ-s">Wins the final ' + sim.legsWon[sim.winner] + '–' + sim.legsWon[1 - sim.winner] + '</div>' +
+      '<button class="lf-btn" type="button" id="lfChampX">Close</button></div>';
+    ov.hidden = false;
+    $('#lfChampX').addEventListener('click', function () { ov.hidden = true; });
+    if (DASH) { clearTimeout(showChampion.t); showChampion.t = setTimeout(function () { ov.hidden = true; }, 30000); }
+    if (withConfetti) { confetti(); }
+  }
+  function confetti() {
+    if (reduce) { return; }
+    var cv = $('#lfConfetti'), ctx = cv.getContext('2d');
+    cv.width = window.innerWidth; cv.height = window.innerHeight; cv.style.display = 'block';
+    var cols = [MAGENTA, YELLOW, '#ffffff'], ps = [], i;
+    for (i = 0; i < 190; i++) {
+      ps.push({ x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * 0.6, vx: (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 5, r: 5 + Math.random() * 8, c: cols[i % 3], rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3 });
+    }
+    var t0 = performance.now();
+    (function frame(now) {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ps.forEach(function (p) {
+        p.x += p.vx; p.y += p.vy; p.vy += 0.04; p.rot += p.vr;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.c; ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); ctx.restore();
+      });
+      if (now - t0 < 7000) { requestAnimationFrame(frame); } else { ctx.clearRect(0, 0, cv.width, cv.height); cv.style.display = 'none'; }
+    })(t0);
+  }
+
+  /* =====================================================================
+     Rendering
+     ===================================================================== */
+  var lastRem = [null, null];
+
+  function chipHtml(c) {
+    var d = Engine.dec(c), cls = d.m === 0 ? 'miss' : d.m === 3 ? 't' : d.m === 2 ? 'd' : '';
+    return '<div class="lf-chip ' + cls + '">' + esc(Engine.label(c)) + '</div>';
+  }
+  function renderPlayers() {
+    var sim = S.sim, p;
+    for (p = 0; p < 2; p++) {
+      var active = !sim.over && sim.turn === p, win = sim.over && sim.winner === p;
+      var pl = $('#lfPl' + p);
+      pl.classList.toggle('active', active);
+      pl.classList.toggle('winner', win);
+      $('#lfNm' + p).textContent = nm(p);
+      $('#lfLg' + p).textContent = sim.legsWon[p];
+      var remEl = $('#lfRm' + p);
+      remEl.textContent = sim.rem[p];
+      if (lastRem[p] !== null && lastRem[p] !== sim.rem[p]) { remEl.classList.remove('pop'); void remEl.offsetWidth; remEl.classList.add('pop'); }
+      lastRem[p] = sim.rem[p];
+      var tags = '';
+      if (win) { tags += '<span class="lf-tag on">Winner</span>'; }
+      else if (active) { tags += '<span class="lf-tag on">Throwing</span>'; }
+      if (sim.starter === p && !sim.over) { tags += '<span class="lf-tag">Started leg</span>'; }
+      $('#lfTg' + p).innerHTML = tags;
+      var lv = sim.lastVisit[p], codes = active ? sim.visit : (lv ? lv.codes : []), chips = '', i;
+      for (i = 0; i < 3; i++) { chips += codes[i] !== undefined ? chipHtml(codes[i]) : '<div class="lf-chip empty">·</div>'; }
+      if (!active && lv) { chips += '<div class="lf-sum' + (lv.bust ? ' bust' : '') + '">' + (lv.bust ? 'BUST' : lv.scored) + '</div>'; }
+      var chEl = $('#lfCh' + p);
+      chEl.innerHTML = chips;
+      chEl.classList.toggle('dim', !active);
+      var hint = sim.over ? null : Engine.checkout(sim.rem[p], active ? sim.dartsLeft : 3);
+      var coEl = $('#lfCo' + p);
+      coEl.textContent = hint ? hint.map(Engine.label).join(' · ') : '–';
+      coEl.className = hint ? '' : 'none';
+      $('#lfAv' + p).textContent = fmt1(sim.avg[p]);
+      $('#lfLa' + p).textContent = fmt1(sim.legAvg[p]);
+      $('#lfLs' + p).textContent = lv ? (lv.bust ? 'BUST' : lv.scored) : '–';
+    }
+  }
+  function renderMid() {
+    var sim = S.sim, legEl = $('#lfLegNo'), turn = $('#lfTurn');
+    if (sim.over) {
+      legEl.textContent = nm(sim.winner) + ' wins ' + sim.legsWon[sim.winner] + '–' + sim.legsWon[1 - sim.winner];
+      legEl.className = 'lf-legno win';
+      turn.textContent = 'Match finished';
+    } else {
+      legEl.textContent = 'Leg ' + sim.legNo;
+      legEl.className = 'lf-legno';
+      turn.textContent = sim.thrown === 0
+        ? 'Waiting for the first dart · ' + nm(sim.turn) + ' throws first'
+        : nm(sim.turn) + ' to throw · dart ' + (sim.visit.length + 1) + ' of 3';
+    }
+    var vt = $('#lfVt');
+    if (!hold && !vtText) { vt.textContent = ''; vt.className = 'lf-vt'; }
+  }
+  function renderHeader() {
+    var sim = S.sim, pill = $('#lfPill'), t = $('#lfPillT'), cls = 'lf-pill', txt;
+    if (S.failed || !S.dbReady) { txt = 'Offline view'; }
+    else if (sim.over) { cls += ' done'; txt = 'Finished'; }
+    else if (sim.thrown > 0) { cls += ' live'; txt = 'Live'; }
+    else { txt = 'Not started'; }
+    if (S.practice) { txt = 'Practice · ' + txt; }
+    pill.className = cls; t.textContent = txt;
+    var refBtn = $('#lfRefBtn');
+    refBtn.hidden = !S.dbReady;
+    refBtn.textContent = !S.canEdit ? 'Referee login' : (editingNow() ? 'Leave referee mode' : 'Referee mode');
+    $('#lfTvBtn').textContent = S.tv ? 'Exit TV mode' : 'TV mode';
+    $('#lfSiteBtn').hidden = !S.ref;
+
+    var b = $('#lfBanner'), msg = '', cls2 = 'lf-banner';
+    if (S.failed) { msg = 'The live final could not be loaded. Reload the page to try again.'; cls2 += ' bad'; }
+    else if (!S.dbReady && S.loaded) { msg = 'The live final could not be reached right now. Check your connection and reload the page.'; }
+    else if (S.practice) {
+      msg = '<b>Practice mode.</b> This is a separate rehearsal match, so the real final is not affected. <a href="#' + (S.tv ? 'tv' : S.ref ? 'ref' : '') + '">Go to the live final</a>.';
+      cls2 += ' prac';
+    }
+    b.className = cls2; b.innerHTML = msg; b.hidden = !msg;
+  }
+  function renderStats() {
+    var sim = S.sim, st = sim.stats, el = $('#lfStats');
+    function pair(label, a, b, higherBetter) {
+      var an = parseFloat(a), bn = parseFloat(b), ca = '', cb = '';
+      if (higherBetter !== null && !isNaN(an) && !isNaN(bn) && an !== bn) { if ((an > bn) === higherBetter) { ca = ' class="lead"'; } else { cb = ' class="lead"'; } }
+      return '<div class="lf-row"><b' + ca + '>' + esc(a) + '</b><span>' + esc(label) + '</span><b' + cb + '>' + esc(b) + '</b></div>';
+    }
+    function pct(s) { return s.dAtt ? Math.round(s.dHit / s.dAtt * 100) + '% (' + s.dHit + '/' + s.dAtt + ')' : '–'; }
+    var rows = pair('3-dart average', fmt1(sim.avg[0]), fmt1(sim.avg[1]), true) +
+      pair('Highest visit', st[0].hi, st[1].hi, true) +
+      pair('100+ visits', st[0].ton, st[1].ton, true) +
+      pair('140+ visits', st[0].ton40, st[1].ton40, true) +
+      pair('180s', st[0].t180, st[1].t180, true) +
+      pair('Best checkout', st[0].bestOut || '–', st[1].bestOut || '–', true) +
+      pair('Doubles hit', pct(st[0]), pct(st[1]), true) +
+      pair('Darts thrown', st[0].darts, st[1].darts, null);
+    var legs = sim.legs.length ? sim.legs.map(function (l) {
+      return '<div class="lf-leg"><span><b>Leg ' + l.no + ' · ' + esc(nm(l.winner)) + '</b><br><small>' + esc(nm(l.starter)) + ' threw first</small></span>' +
+        '<span style="text-align:right">' + l.darts[l.winner] + ' darts<br><small>checkout ' + l.out + '</small></span></div>';
+    }).join('') : '<p class="lf-empty">No legs finished yet.</p>';
+    el.innerHTML = '<div class="lf-card"><h3>Match stats</h3><div class="lf-names"><span>' + esc(nm(0)) + '</span><span>' + esc(nm(1)) + '</span></div>' + rows + '</div>' +
+      '<div class="lf-card"><h3>Legs</h3>' + legs + '</div>';
+  }
+
+  function renderAdmin() {
+    var ad = $('#lfAdmin'), on = editingNow(), sim = S.sim;
+    document.body.classList.toggle('lf-editing', on);
+    ad.hidden = !on;
+    if (!on) { return; }
+    var p = sim.turn;
+    ad.classList.toggle('b', !sim.over && p === 1);
+    $$('[data-mult]', ad).forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-mult') === S.mult); });
+    var pre = S.mult === 3 ? 'T' : S.mult === 2 ? 'D' : '';
+    $$('#lfGrid [data-num]', ad).forEach(function (b) { b.textContent = pre + b.getAttribute('data-num'); b.disabled = sim.over; });
+    $$('[data-sp]', ad).forEach(function (b) { if (b.getAttribute('data-sp') !== 'undo') { b.disabled = sim.over; } });
+    $('#lfUndo').disabled = sim.thrown === 0;
+    var note = sim.over
+      ? '<b>Match over.</b> ' + esc(nm(sim.winner)) + ' won ' + sim.legsWon[sim.winner] + '–' + sim.legsWon[1 - sim.winner] + '. Use undo if a dart was wrong.'
+      : '<b>' + esc(nm(p)) + '</b> · dart ' + (sim.visit.length + 1) + ' of 3 · needs ' + sim.rem[p] + (S.practice ? ' · practice' : ' · LIVE FINAL') +
+        (S.buf ? ' · typing: <b>' + esc(S.buf) + '</b>' : '');
+    $('#lfAdNote').innerHTML = note;
+    var sy = $('#lfSync');
+    sy.textContent = S.pending ? 'Saving…' : (S.syncMsg || 'Saved');
+    sy.className = 'lf-sync' + (S.syncBad ? ' bad' : '');
+    var lastEv = sim.events[sim.events.length - 1];
+    $('#lfLast').innerHTML = lastEv ? 'Last dart: <b>' + esc(nm(lastEv.p)) + ' ' + esc(Engine.longLabel(lastEv.c)) + '</b>' + (lastEv.bust ? ' · bust' : '') : 'No darts yet.';
+
+    var eb = $('#lfEndBtns');
+    if (sim.over) {
+      if (!eb.firstChild) {
+        eb.innerHTML = '<button class="lf-btn sm" type="button" data-act="copy">Copy result</button><button class="lf-btn sm ghost" type="button" data-act="tobracket">Save result to the bracket</button>' +
+          '<button class="lf-btn sm ghost" type="button" data-act="celebrate">Show celebration</button>';
+      }
+    } else if (eb.firstChild) { eb.innerHTML = ''; }
+
+    var setup = $('#lfSetup');
+    if (!setup.open || document.activeElement === document.body) {
+      $('#lfInA').value = S.doc.names[0]; $('#lfInB').value = S.doc.names[1];
+    }
+    var sel = $('#lfInFirst');
+    if (!sel.options.length || sel.options[0].textContent !== S.doc.names[0]) {
+      sel.innerHTML = '<option value="0">' + esc(S.doc.names[0]) + '</option><option value="1">' + esc(S.doc.names[1]) + '</option>';
+    }
+    sel.value = String(S.doc.first);
+    sel.disabled = sim.thrown > 0;
+    $('#lfInFirstNote').textContent = sim.thrown > 0 ? 'Locked once darts have been thrown. Reset the match to change it.' : 'Leg 2 starts with the other player, leg 3 with the first again.';
+    var rst = $('#lfReset');
+    rst.disabled = sim.thrown === 0;
+    if (!S.resetArmed) { rst.textContent = 'Reset match'; }
+    $('#lfLinks').innerHTML = 'Links: TV screen <b>#tv</b> · referee <b>#ref</b> · rehearsal <b>#practice</b>, <b>#tv-practice</b>, <b>#ref-practice</b> (add these after the page address).';
+  }
+
+  function render() {
+    renderHeader(); renderPlayers(); renderMid(); renderStats(); renderAdmin(); syncBoard();
+  }
+
+  /* =====================================================================
+     Data: load, subscribe and save
+     ===================================================================== */
+  var subToken = 0, unsub = null, writeQueue = Promise.resolve();
+
+  function readSnap(snap) {
+    if (!snap) { return null; }
+    var ex = typeof snap.exists === 'function' ? snap.exists() : snap.exists;
+    if (ex === false) { return null; }
+    var data = typeof snap.data === 'function' ? snap.data() : (snap.data && typeof snap.data === 'object' ? snap.data : null);
+    if (!data && typeof snap === 'object' && Array.isArray(snap.darts)) { data = snap; }
+    return data && typeof data === 'object' ? clone(data) : null;
+  }
+
+  function applyDoc(raw) {
+    var doc = normDoc(raw), oldSim = S.sim, wasLoaded = S.loaded;
+    var newSim = Engine.simulate(doc);
+    S.doc = doc; S.sim = newSim;
+    var anims = wasLoaded ? planAnimations(oldSim, newSim) : [];
+    if (wasLoaded && oldSim && newSim.events.length < oldSim.events.length) {
+      clearHold(); $('#lfFx').innerHTML = ''; $('#lfChamp').hidden = true;
+    }
+    S.loaded = true; S.failed = false;
+    // The dashboard uses this to bring the final to the front and keep it there while a match is on.
+    var wait = 0;
+    if (window.NoAHooks && typeof window.NoAHooks.final === 'function') {
+      try {
+        wait = window.NoAHooks.final({ thrown: newSim.thrown, over: newSim.over, updatedAt: doc.updatedAt, fresh: anims.length > 0, first: !wasLoaded, practice: S.practice }) || 0;
+      } catch (e) { wait = 0; }
+    }
+    startAnimations(anims, wait);
+    render();
+  }
+
+  function startEmpty(failed) {
+    S.failed = !!failed;
+    if (!S.loaded) { S.doc = normDoc(null); S.sim = Engine.simulate(S.doc); S.loaded = true; }
+    render();
+  }
+
+  function subscribe() {
+    var b = bridge(), db = b && b.db ? b.db() : null;
+    var token = ++subToken;
+    if (unsub) { try { unsub(); } catch (e) { } unsub = null; }
+    if (!db) { return; }
+    S.dbReady = true;
+    var ref = db.doc(docPath()), got = false;
+    function onSnap(snap) {
+      if (token !== subToken) { return; }
+      got = true;
+      var data = readSnap(snap);
+      // Ignore echoes and stale copies while our own writes are on their way.
+      if (S.pending > 0) { return; }
+      if (data && S.loaded && S.doc && (parseInt(data.rev, 10) || 0) < S.doc.rev) { return; }
+      applyDoc(data);
+    }
+    try {
+      if (typeof ref.onSnapshot === 'function') {
+        var r = ref.onSnapshot(onSnap, function () { if (token === subToken && !S.loaded) { startEmpty(true); } });
+        if (typeof r === 'function') { unsub = r; }
+      }
+    } catch (e) { if (!S.loaded) { startEmpty(true); } }
+    setTimeout(function () {
+      if (got || token !== subToken || typeof ref.get !== 'function') { return; }
+      Promise.resolve(ref.get()).then(function (s) { if (!got && token === subToken) { got = true; applyDoc(readSnap(s)); } }, function () { });
+    }, 2500);
+    setTimeout(function () { if (!S.loaded && token === subToken) { startEmpty(true); } }, 12000);
+  }
+
+  function persist(doc) {
+    var db = bridge() && bridge().db ? bridge().db() : null;
+    if (!db) { return; }
+    S.pending++;
+    S.syncMsg = ''; S.syncBad = false;
+    writeQueue = writeQueue.then(function () {
+      var d = clone(doc); d.updatedAt = Date.now();
+      return db.doc(docPath()).set(d);
+    }).then(function () {
+      S.pending--; S.syncMsg = 'Saved'; renderAdmin();
+    }).catch(function (e) {
+      S.pending--; S.syncBad = true; S.syncMsg = 'Not saved';
+      toast('Could not save: ' + ((e && e.message) || 'you may not have Editor access.') + ' Reloading the saved state.', true);
+      Promise.resolve(db.doc(docPath()).get()).then(function (s) { applyDoc(readSnap(s)); }, function () { renderAdmin(); });
+    });
+    renderAdmin();
+  }
+
+  function mutate(fn) {
+    if (!editingNow()) { return; }
+    var d = clone(S.doc);
+    fn(d);
+    d.rev = (S.doc.rev || 0) + 1;
+    applyDoc(d);
+    persist(S.doc);
+  }
+
+  /* =====================================================================
+     Referee actions
+     ===================================================================== */
+  function addDart(c) {
+    if (!editingNow()) { return; }
+    if (S.sim.over) { toast('The match is over. Use undo if the last dart was wrong.', true); return; }
+    S.mult = 1; S.buf = '';
+    mutate(function (d) { d.darts.push(c); });
+  }
+  function undo() {
+    if (!editingNow() || S.sim.thrown === 0) { return; }
+    S.buf = '';
+    mutate(function (d) { d.darts.pop(); });
+  }
+  function numberDart(n) {
+    if (n >= 1 && n <= 20) { addDart(Engine.code(S.mult, n)); }
+    else if (n === 25) { addDart(Engine.code(1, 25)); }
+    else if (n === 50) { addDart(Engine.code(2, 25)); }
+    else { toast(n + ' is not a number on the board.', true); S.buf = ''; renderAdmin(); }
+  }
+  function resultText() {
+    var sim = S.sim, w = sim.winner;
+    return 'Final: ' + nm(w) + ' beat ' + nm(1 - w) + ' ' + sim.legsWon[w] + '–' + sim.legsWon[1 - w];
+  }
+
+  /* =====================================================================
+     Events
+     ===================================================================== */
+  function setHash(mode) {
+    var parts = [];
+    if (mode.tv) { parts.push('tv'); }
+    if (mode.ref) { parts.push('ref'); }
+    if (mode.practice) { parts.push('practice'); }
+    try { location.hash = parts.join('-'); } catch (e) { }
+  }
+  function applyMode() {
+    var m = parseHash(), practiceChanged = m.practice !== S.practice;
+    S.tv = m.tv; S.ref = m.ref; S.practice = m.practice;
+    document.body.classList.toggle('lf-tv', S.tv);
+    document.body.classList.toggle('lf-solo', S.tv || S.ref);
+    if (practiceChanged && S.loaded) {
+      S.loaded = false; S.sim = null; hold = null; Object.keys(boardEls).forEach(removeDart);
+      S.doc = normDoc(null); S.sim = Engine.simulate(S.doc);
+      subscribe();
+    }
+    if (S.ref && S.canEdit && !S.autoEdited) { S.autoEdited = true; setEditing(true); }
+    if (S.sim) { render(); }
+    if ((S.tv || S.ref) && window.scrollTo) { try { window.scrollTo(0, 0); } catch (e) { } }
+  }
+  function setEditing(v) {
+    var b = bridge();
+    if (b && b.setEditing) { b.setEditing(!!v); }
+    S.editing = !!v;
+    if (S.sim) { render(); }
+  }
+
+  $('#lfTvBtn').addEventListener('click', function () { setHash({ tv: !S.tv, ref: false, practice: S.practice }); });
+  $('#lfTvx').addEventListener('click', function () { setHash({ tv: false, ref: false, practice: S.practice }); });
+  $('#lfRefBtn').addEventListener('click', function () {
+    if (!S.canEdit) {
+      var br = bridge();
+      if (br && br.requestLogin) { br.requestLogin(); } else { toast('Referee mode is limited to admins.', true); }
+      return;
+    }
+    setEditing(!editingNow());
+  });
+  $('#lfSiteBtn').addEventListener('click', function () { setHash({ tv: false, ref: false, practice: S.practice }); });
+  window.addEventListener('hashchange', applyMode);
+
+  $('#lfStage').addEventListener('click', function (e) {
+    var btn = e.target.closest('button');
+    if (!btn || !editingNow()) { return; }
+    var m = btn.getAttribute('data-mult'), n = btn.getAttribute('data-num'), sp = btn.getAttribute('data-sp'), act = btn.getAttribute('data-act');
+    if (m) { S.mult = +m; renderAdmin(); }
+    else if (n) { addDart(Engine.code(S.mult, +n)); }
+    else if (sp === 'sb') { addDart(Engine.code(1, 25)); }
+    else if (sp === 'db') { addDart(Engine.code(2, 25)); }
+    else if (sp === 'miss') { addDart(0); }
+    else if (sp === 'undo') { undo(); }
+    else if (act === 'savenames') {
+      var a = $('#lfInA').value.trim(), b2 = $('#lfInB').value.trim();
+      if (!a || !b2) { toast('Both players need a name.', true); return; }
+      var first = S.sim.thrown === 0 ? parseInt($('#lfInFirst').value, 10) : S.doc.first;
+      mutate(function (d) { d.names = [a.slice(0, 40), b2.slice(0, 40)]; d.first = first === 1 ? 1 : 0; });
+      toast('Setup saved.');
+    }
+    else if (act === 'usebracket') {
+      var f = bridge() && bridge().finalists ? bridge().finalists() : null;
+      if (!f || !f.a || !f.b) { toast('The bracket does not have both finalists yet.', true); return; }
+      $('#lfInA').value = f.a; $('#lfInB').value = f.b;
+      mutate(function (d) { d.names = [f.a, f.b]; });
+      toast('Finalists copied from the bracket.');
+    }
+    else if (act === 'reset') {
+      if (!S.resetArmed) { S.resetArmed = true; btn.textContent = 'Click again to wipe all darts'; setTimeout(function () { S.resetArmed = false; renderAdmin(); }, 4000); return; }
+      S.resetArmed = false;
+      mutate(function (d) { d.darts = []; });
+      clearHold(); $('#lfFx').innerHTML = ''; $('#lfChamp').hidden = true;
+      toast('Match reset.');
+    }
+    else if (act === 'copy') {
+      var txt = resultText();
+      try { navigator.clipboard.writeText(txt).then(function () { toast('Copied: ' + txt); }, function () { toast(txt); }); } catch (err) { toast(txt); }
+    }
+    else if (act === 'tobracket') {
+      var br = bridge();
+      if (!br || !br.saveFinalToBracket) { toast('The bracket is not available.', true); return; }
+      var sim = S.sim, r = br.saveFinalToBracket(nm(sim.winner), nm(1 - sim.winner), sim.legsWon[sim.winner] + '–' + sim.legsWon[1 - sim.winner]);
+      toast(r && r.msg ? r.msg : 'Done.', !(r && r.ok));
+    }
+    else if (act === 'celebrate') { showChampion(true); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (S.buf) { S.buf = ''; renderAdmin(); return; }
+      if (S.tv) { setHash({ tv: false, ref: false, practice: S.practice }); }
+      return;
+    }
+    if (!editingNow() || e.ctrlKey || e.metaKey || e.altKey) { return; }
+    var t = e.target, tag = t && t.tagName ? t.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') { return; }
+    var k = e.key.toLowerCase();
+    if (k === 's' || k === 'd' || k === 't') { S.mult = k === 's' ? 1 : k === 'd' ? 2 : 3; renderAdmin(); e.preventDefault(); }
+    else if (k === 'm') { addDart(0); e.preventDefault(); }
+    else if (k === 'u') { undo(); e.preventDefault(); }
+    else if (/^[0-9]$/.test(k)) { if (S.buf.length < 2) { S.buf += k; renderAdmin(); } e.preventDefault(); }
+    else if (k === 'backspace') { if (S.buf) { S.buf = S.buf.slice(0, -1); renderAdmin(); } else { undo(); } e.preventDefault(); }
+    else if (k === 'enter' && S.buf) { var n = parseInt(S.buf, 10); S.buf = ''; numberDart(n); e.preventDefault(); }
+  });
+
+  /* =====================================================================
+     Start up
+     ===================================================================== */
+  window.NoAHooks = window.NoAHooks || {};
+  window.NoAHooks.render = function () {
+    var b = bridge();
+    if (!b) { return; }
+    S.canEdit = !!(b.canEdit && b.canEdit());
+    S.editing = !!(b.editing && b.editing());
+    if (S.ref && S.canEdit && !S.autoEdited) { S.autoEdited = true; setEditing(true); return; }
+    if (S.sim) { renderHeader(); renderAdmin(); }
+  };
+
+  (function init() {
+    var m = parseHash();
+    S.tv = m.tv; S.ref = m.ref; S.practice = m.practice;
+    document.body.classList.toggle('lf-tv', S.tv);
+    document.body.classList.toggle('lf-solo', S.tv || S.ref);
+    S.doc = normDoc(null); S.sim = Engine.simulate(S.doc);
+    render();
+    var tries = 0, timer = setInterval(function () {
+      var b = bridge();
+      tries++;
+      if (b && b.db && b.db()) {
+        clearInterval(timer);
+        S.canEdit = !!(b.canEdit && b.canEdit());
+        S.editing = !!(b.editing && b.editing());
+        subscribe();
+        if (S.ref && S.canEdit && !S.autoEdited) { S.autoEdited = true; setEditing(true); }
+        render();
+        return;
+      }
+      if (tries > 50) { clearInterval(timer); startEmpty(false); }
+    }, 300);
+  })();
+})();
+
+</script>
+</body>
+</html>
