@@ -295,6 +295,15 @@ footer a:hover { color: var(--white); }
 
 table.lb td:nth-child(2) { text-align: left; }
 
+/* Killer */
+.hearts { display: flex; justify-content: center; gap: 7px; min-height: 14px; }
+.hearts i { width: 14px; height: 14px; border-radius: 50%; background: #1d1d22; border: 1.5px solid #34343c; }
+.hearts i.on { background: var(--c); border-color: var(--c); box-shadow: 0 0 8px rgba(var(--cg), 0.75); }
+.tag.kill { background: #ff3333; color: #fff; border-color: #ff3333; }
+.tag.out { background: #26262c; color: var(--muted); border-color: #3a3a42; }
+.pcard.isout { opacity: 0.45; filter: grayscale(0.6); }
+.knum { font-size: clamp(3.4rem, 8vw, 5.6rem); }
+
 </style>
 </head>
 <body>
@@ -540,7 +549,46 @@ var Engine = (function () {
     return { game: 'atc', n: n, target: tg.slice(), turn: turn, visit: visit.slice(), visitIdx: visitIdx.slice(), dartsLeft: over ? 0 : 3 - visit.length, over: over, winner: winner, stats: stats, events: events, lastVisit: lastVisit, thrown: events.length };
   }
 
+
+  function simKiller(doc) {
+    var n = doc.players.length, darts = (doc.darts || []).filter(valid), nums = (doc.numbers || []).slice(0, n), L = Math.max(1, Math.min(9, (doc.opts && doc.opts.lives) || 3)), p;
+    var lives = [], killer = [], out = [], dcount = zeros(n), taken = zeros(n), lost = zeros(n), becameAt = [], outAt = [], visit = [], visitIdx = [], events = [], over = false, winner = -1, lastVisit = [], outCount = 0;
+    for (p = 0; p < n; p++) { lives.push(L); killer.push(false); out.push(false); becameAt.push(0); outAt.push(0); lastVisit.push(null); }
+    var turn = (doc.first || 0) % n;
+    function alive() { var c = 0, q; for (q = 0; q < n; q++) { if (!out[q]) { c++; } } return c; }
+    function owner(s) { for (var q = 0; q < n; q++) { if (nums[q] === s) { return q; } } return -1; }
+    function nextAlive(from) { for (var k = 1; k <= n; k++) { var q = (from + k) % n; if (!out[q]) { return q; } } return from; }
+    if (out[turn]) { turn = nextAlive(turn); }
+    for (var i = 0; i < darts.length; i++) {
+      if (over) { break; }
+      var c = darts[i], d = dec(c), pl = turn;
+      if (visit.length === 0) { lastVisit[pl] = null; }
+      dcount[pl]++; visit.push(c); visitIdx.push(i);
+      var ev = { i: i, c: c, p: pl, n: visit.length, becameKiller: false, victim: -1, lifeLost: false, out: false, visitEnd: false, matchWin: false, visitIdx: null, livesAfter: null };
+      if (d.m === 2 && d.s !== 25) {
+        if (d.s === nums[pl]) {
+          if (!killer[pl]) { killer[pl] = true; becameAt[pl] = dcount[pl]; ev.becameKiller = true; }
+        } else if (killer[pl]) {
+          var v = owner(d.s);
+          if (v > -1 && !out[v]) {
+            lives[v]--; taken[pl]++; lost[v]++; ev.victim = v; ev.lifeLost = true; ev.livesAfter = lives[v];
+            if (lives[v] <= 0) { out[v] = true; outCount++; outAt[v] = outCount; ev.out = true; }
+          }
+        }
+      }
+      if (alive() === 1) { over = true; for (p = 0; p < n; p++) { if (!out[p]) { winner = p; } } ev.matchWin = true; }
+      if (over || visit.length === 3) {
+        ev.visitEnd = true; ev.visitIdx = visitIdx.slice(); lastVisit[pl] = { codes: visit.slice() };
+        if (!over) { visit = []; visitIdx = []; turn = nextAlive(pl); }
+      }
+      events.push(ev);
+    }
+    var stats = [];
+    for (p = 0; p < n; p++) { stats.push({ darts: dcount[p], kills: taken[p], lost: lost[p], lives: lives[p], killer: killer[p], becameAt: becameAt[p], place: out[p] ? n - outAt[p] + 1 : 1 }); }
+    return { game: 'killer', n: n, numbers: nums, startLives: L, lives: lives.slice(), killer: killer.slice(), out: out.slice(), turn: turn, visit: visit.slice(), visitIdx: visitIdx.slice(), dartsLeft: over ? 0 : 3 - visit.length, over: over, winner: winner, stats: stats, events: events, lastVisit: lastVisit, thrown: events.length };
+  }
   function simulate(doc) {
+    if (doc.game === 'killer') { return simKiller(doc); }
     if (doc.game === 'cricket') { return simCricket(doc); }
     if (doc.game === 'atc') { return simAtc(doc); }
     return simX01(doc);
@@ -558,7 +606,7 @@ var Engine = (function () {
   var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var PCOL = ['#FF00A0', '#FFFF00', '#19E3FF', '#9CFF3C'], PCG = ['255,0,160', '255,255,0', '25,227,255', '156,255,60'];
   var ORDER = Engine.ORDER;
-  var GAMES = { x01: 'X01', cricket: 'Cricket', atc: 'Around the clock' };
+  var GAMES = { x01: 'X01', cricket: 'Cricket', atc: 'Around the clock', killer: 'Killer' };
 
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -610,13 +658,14 @@ var Engine = (function () {
   /* =====================================================================
      Setup
      ===================================================================== */
-  var DEF = { game: 'x01', start: 501, out: 'double', legs: 1, players: ['', ''] };
+  var DEF = { game: 'x01', start: 501, out: 'double', legs: 1, lives: 3, players: ['', ''] };
   function loadSetup() {
     var s = lsGet(K_SETUP, null) || {}, o = {};
     o.game = GAMES[s.game] ? s.game : DEF.game;
     o.start = [301, 501, 701].indexOf(s.start) > -1 ? s.start : DEF.start;
     o.out = s.out === 'straight' ? 'straight' : 'double';
     o.legs = [1, 2, 3, 5].indexOf(s.legs) > -1 ? s.legs : DEF.legs;
+    o.lives = [2, 3, 4, 5].indexOf(s.lives) > -1 ? s.lives : DEF.lives;
     o.players = Array.isArray(s.players) && s.players.length >= 2 && s.players.length <= 4 ? s.players.map(function (x) { return String(x || '').slice(0, 20); }) : ['', ''];
     return o;
   }
@@ -628,12 +677,14 @@ var Engine = (function () {
       '<div class="games" id="games">' +
       '<button class="game" type="button" data-game="x01"><span class="gk">X01</span><span class="gn">301 · 501 · 701</span><p>Count down to zero. Choose double out or straight out, and how many legs.</p></button>' +
       '<button class="game" type="button" data-game="cricket"><span class="gk">Cricket</span><span class="gn">15 to 20 and bull</span><p>Close 20 down to 15 and the bull, and score on the numbers your opponents have not closed.</p></button>' +
-      '<button class="game" type="button" data-game="atc"><span class="gk">Around the clock</span><span class="gn">1 → 20 → bull</span><p>Hit every number in order, then the bull. First to finish wins.</p></button></div>' +
+      '<button class="game" type="button" data-game="atc"><span class="gk">Around the clock</span><span class="gn">1 → 20 → bull</span><p>Hit every number in order, then the bull. First to finish wins.</p></button>' +
+      '<button class="game" type="button" data-game="killer"><span class="gk">Killer</span><span class="gn">Last player alive</span><p>Everyone gets a random number. Hit your own double to become a killer, then take lives from the others.</p></button></div>' +
       '<div class="panel"><h3>Rules</h3>' +
       '<div class="opts" id="x01Opts">' +
       '<div class="opt"><span class="lb">Start score</span><div class="seg" data-opt="start"><button type="button" data-v="301">301</button><button type="button" data-v="501">501</button><button type="button" data-v="701">701</button></div></div>' +
       '<div class="opt"><span class="lb">Finish</span><div class="seg" data-opt="out"><button type="button" data-v="double">Double out</button><button type="button" data-v="straight">Straight out</button></div></div>' +
       '<div class="opt"><span class="lb">Legs to win</span><div class="seg" data-opt="legs"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button></div></div></div>' +
+      '<div class="opts" id="kOpts" hidden><div class="opt"><span class="lb">Lives</span><div class="seg" data-opt="lives"><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button><button type="button" data-v="5">5</button></div></div></div>' +
       '<p class="rule-note" id="ruleNote" hidden></p></div>' +
       '<div class="panel"><h3>Players</h3><div class="plist" id="plist"></div><div class="chips" id="pchips"></div>' +
       '<div class="setup-actions"><button class="btn ghost sm" type="button" id="addP">+ Add player</button><button class="btn ghost sm" type="button" id="shufP">Shuffle order</button><span class="start-note">The first player throws first.</span></div></div>' +
@@ -644,12 +695,13 @@ var Engine = (function () {
       var b = e.target.closest('[data-game]'); if (!b) { return; }
       S.setup.game = b.getAttribute('data-game'); saveSetup(); syncSetup();
     });
-    $('#x01Opts').addEventListener('click', function (e) {
+        function optClick(e) {
       var b = e.target.closest('button[data-v]'); if (!b) { return; }
       var key = b.parentNode.getAttribute('data-opt'), v = b.getAttribute('data-v');
       S.setup[key] = (key === 'out') ? v : parseInt(v, 10);
       saveSetup(); syncSetup();
-    });
+    }
+    $('#x01Opts').addEventListener('click', optClick); $('#kOpts').addEventListener('click', optClick);
     $('#plist').addEventListener('input', function (e) {
       var i = parseInt(e.target.getAttribute('data-i'), 10);
       if (!isNaN(i)) { S.setup.players[i] = e.target.value; saveSetup(); syncChips(); syncStartNote(); }
@@ -717,12 +769,13 @@ var Engine = (function () {
   function syncSetup() {
     var s = S.setup;
     $$('#games .game').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-game') === s.game); });
-    $('#x01Opts').hidden = s.game !== 'x01';
+    $('#x01Opts').hidden = s.game !== 'x01'; $('#kOpts').hidden = s.game !== 'killer';
     var note = $('#ruleNote');
     note.hidden = s.game === 'x01';
     if (s.game === 'cricket') { note.textContent = 'Standard Cricket for 2 to 4 players. Close 20, 19, 18, 17, 16, 15 and the bull with three marks each. Extra marks score points as long as at least one opponent has not closed that number. You win by closing everything while having at least as many points as everyone else.'; }
+    if (s.game === 'killer') { note.textContent = 'Every player gets a random number from 1 to 20. First hit the double of your own number to become a killer. As a killer, the double of another player\'s number takes one of their lives. Singles and triples do nothing. When a player has no lives left they are out, and the last player alive wins.'; }
     if (s.game === 'atc') { note.textContent = 'Hit 1, then 2, and so on up to 20, then the bull. Any single, double or triple of your number counts. The first player to hit the bull wins.'; }
-    $$('#x01Opts .seg').forEach(function (g) {
+    $$('#x01Opts .seg, #kOpts .seg').forEach(function (g) {
       var key = g.getAttribute('data-opt');
       $$('button', g).forEach(function (b) { b.classList.toggle('on', String(s[key]) === b.getAttribute('data-v')); });
     });
@@ -737,9 +790,15 @@ var Engine = (function () {
   function describe(d) {
     if (d.game === 'cricket') { return 'Cricket'; }
     if (d.game === 'atc') { return 'Around the clock'; }
+    if (d.game === 'killer') { return 'Killer · ' + (d.opts.lives || 3) + ' lives'; }
     return d.opts.start + (d.opts.out === 'straight' ? ' straight out' : ' double out') + (d.opts.legs > 1 ? ' · first to ' + d.opts.legs : '');
   }
 
+  function drawNumbers(n) {
+    var a = [], i, j, t; for (i = 1; i <= 20; i++) { a.push(i); }
+    for (i = a.length - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a.slice(0, n);
+  }
   function startFromSetup() {
     var s = S.setup, names = [], seen = {}, i;
     for (i = 0; i < s.players.length; i++) {
@@ -750,7 +809,8 @@ var Engine = (function () {
     }
     if (S.resume && !confirm('A game is already in progress. Discard it and start a new one?')) { return; }
     var doc = { id: uid(), game: s.game, opts: { start: s.start, out: s.out, legs: s.legs }, players: names, first: 0, darts: [], startedAt: Date.now(), rev: 0, saved: false };
-    if (s.game !== 'x01') { doc.opts = {}; }
+    if (s.game === 'killer') { doc.opts = { lives: s.lives }; doc.numbers = drawNumbers(names.length); }
+    else if (s.game !== 'x01') { doc.opts = {}; }
     S.resume = null;
     startGame(doc);
   }
@@ -779,7 +839,7 @@ var Engine = (function () {
     }
     out += '<circle r="' + R.bull25 + '" fill="#f2f2f2"/><circle r="' + R.bull50 + '" fill="#FF3333"/>';
     [R.bull25, R.tripleIn, R.tripleOut, R.doubleIn, R.doubleOut].forEach(function (r) { wires += '<circle r="' + r + '" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="0.6"/>'; });
-    return out + '<g style="pointer-events:none">' + wires + '</g>' + nums + '<g id="plDarts"></g><g id="plMarks"></g>';
+    return out + '<g style="pointer-events:none">' + wires + '</g>' + nums + '<g id="plKnum"></g><g id="plDarts"></g><g id="plMarks"></g>';
   }
 
   var dartLayer = null, markLayer = null, boardEls = {}, hold = null, fxTimer = null, vtText = '', lastRem = [], winTimer = null, saveTimer = null;
@@ -922,6 +982,12 @@ var Engine = (function () {
       if (ev.visitEnd) { vtText = nm(ev.p); }
       if (ev.matchWin) { showFx('shot', 'Game', nm(ev.p) + ' wins'); winTimer = setTimeout(showWin, 1800); }
       else if (ev.closed) { var s = Engine.dec(ev.c).s; showFx('shot', 'Closed', s === 25 ? 'The bull' : String(s)); }
+    } else if (g === 'killer') {
+      if (ev.visitEnd) { vtText = nm(ev.p); }
+      if (ev.matchWin) { showFx('shot', 'Last one standing', nm(ev.p) + ' wins'); winTimer = setTimeout(showWin, 1800); }
+      else if (ev.out) { showFx('bust', 'Out', nm(ev.victim) + ' is eliminated'); }
+      else if (ev.lifeLost) { showFx('bust', 'Hit', nm(ev.victim) + ' loses a life · ' + ev.livesAfter + ' left'); }
+      else if (ev.becameKiller) { showFx('shot', 'Killer', nm(ev.p) + ' is a killer now'); }
     } else {
       if (ev.matchWin) { showFx('shot', 'Bullseye', nm(ev.p) + ' wins'); winTimer = setTimeout(showWin, 1800); }
     }
@@ -1012,10 +1078,42 @@ var Engine = (function () {
     return '<div class="cards" data-n="' + sim.n + '">' + h + '</div>';
   }
 
+
+  function heart(on, p) { return '<i class="' + (on ? 'on' : '') + '"></i>'; }
+  function cardsKiller(sim) {
+    var h = '', p, i;
+    for (p = 0; p < sim.n; p++) {
+      var active = !sim.over && sim.turn === p, win = sim.over && sim.winner === p, out = sim.out[p], st = sim.stats[p], tags = '';
+      if (win) { tags += '<span class="tag on">Winner</span>'; } else if (out) { tags += '<span class="tag out">Out</span>'; } else if (active) { tags += '<span class="tag on">Throwing</span>'; }
+      if (sim.killer[p] && !out) { tags += '<span class="tag kill">Killer</span>'; }
+      var hearts = ''; for (i = 0; i < sim.startLives; i++) { hearts += heart(i < sim.lives[p]); }
+      var lv = sim.lastVisit[p], codes = active ? sim.visit : (lv ? lv.codes : []);
+      var sub = out ? 'Eliminated' : win ? 'Last one standing' : sim.killer[p] ? 'Killer: take lives' : 'Hit D' + sim.numbers[p] + ' to become a killer';
+      h += '<article class="pcard kcard' + (active ? ' active' : '') + (win ? ' winner' : '') + (out ? ' isout' : '') + '" style="' + pst(p) + '" data-p="' + p + '">' +
+        '<div class="ph"><div class="tags">' + tags + '</div></div><h3 class="pname">' + esc(nm(p)) + '</h3>' +
+        '<div class="atcnum knum" data-rem="' + p + '">' + sim.numbers[p] + '</div><div class="atcsub">' + esc(sub) + '</div>' +
+        '<div class="hearts" aria-label="' + sim.lives[p] + ' lives left">' + hearts + '</div>' + chipsRow(codes, '', !active) +
+        '<div class="met"><div><span>Lives</span><b>' + sim.lives[p] + '</b></div><div><span>Hits</span><b>' + st.kills + '</b></div><div><span>Darts</span><b>' + st.darts + '</b></div></div></article>';
+    }
+    return '<div class="cards" data-n="' + sim.n + '">' + h + '</div>';
+  }
+  function renderKnum(sim) {
+    var g = $('#plKnum'); if (!g) { return; }
+    if (sim.game !== 'killer') { g.innerHTML = ''; return; }
+    var h = '';
+    sim.numbers.forEach(function (num, p) {
+      var i = ORDER.indexOf(num), a1 = i * 18 - 8, a2 = i * 18 + 8, out = sim.out[p];
+      h += '<path d="' + band(101, 106, a1, a2) + '" fill="' + PCOL[p % 4] + '" opacity="' + (out ? 0.25 : 1) + '"/>';
+      if (sim.killer[p] && !out) { h += '<path d="' + band(R.doubleIn, R.doubleOut, i * 18 - 9, i * 18 + 9) + '" fill="none" stroke="' + PCOL[p % 4] + '" stroke-width="1.8"/>'; }
+    });
+    g.innerHTML = h;
+  }
+
   function renderScore() {
     var sim = S.sim, el = $('#plScore');
-    el.innerHTML = sim.game === 'cricket' ? tableCricket(sim) : sim.game === 'atc' ? cardsAtc(sim) : cardsX01(sim);
-    var key = sim.game === 'x01' ? sim.rem : sim.game === 'atc' ? sim.target : null;
+    el.innerHTML = sim.game === 'cricket' ? tableCricket(sim) : sim.game === 'atc' ? cardsAtc(sim) : sim.game === 'killer' ? cardsKiller(sim) : cardsX01(sim);
+    renderKnum(sim);
+    var key = sim.game === 'x01' ? sim.rem : sim.game === 'atc' ? sim.target : sim.game === 'killer' ? sim.lives : null;
     if (key) {
       key.forEach(function (v, p) {
         if (lastRem[p] !== undefined && lastRem[p] !== v) { var r = $('[data-rem="' + p + '"]', el); if (r) { r.classList.add('pop'); } }
@@ -1025,7 +1123,7 @@ var Engine = (function () {
   }
   function renderMid() {
     var sim = S.sim, d = S.doc;
-    $('#plTitle').textContent = GAMES[d.game] === 'X01' ? describe(d) : GAMES[d.game];
+    $('#plTitle').textContent = describe(d);
     $('#plFmt').textContent = d.players.length + ' players';
     var legEl = $('#plLegNo'), turn = $('#plTurn');
     if (sim.over) { legEl.textContent = nm(sim.winner) + ' wins'; turn.textContent = 'Game over'; }
@@ -1039,12 +1137,13 @@ var Engine = (function () {
     var sim = S.sim, pad = $('#plPad'), p = sim.over ? sim.winner : sim.turn;
     pad.setAttribute('style', pst(p));
     $$('[data-mult]', pad).forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-mult') === S.mult); });
-    var pre = S.mult === 3 ? 'T' : S.mult === 2 ? 'D' : '', g = sim.game, tgt = (g === 'atc' && !sim.over) ? (sim.target[sim.turn] < 20 ? sim.target[sim.turn] + 1 : 25) : 0;
+    var pre = S.mult === 3 ? 'T' : S.mult === 2 ? 'D' : '', g = sim.game, tgt = (g === 'atc' && !sim.over) ? (sim.target[sim.turn] < 20 ? sim.target[sim.turn] + 1 : 25) : 0, ktg = [];
+    if (g === 'killer' && !sim.over) { if (!sim.killer[sim.turn]) { ktg = [sim.numbers[sim.turn]]; } else { sim.numbers.forEach(function (n2, q) { if (q !== sim.turn && !sim.out[q]) { ktg.push(n2); } }); } }
     $$('#plGrid [data-num]', pad).forEach(function (b) {
       var n = +b.getAttribute('data-num');
       b.textContent = pre + n; b.disabled = sim.over;
       b.classList.toggle('dim', g === 'cricket' && n < 15);
-      b.classList.toggle('target', tgt === n);
+      b.classList.toggle('target', tgt === n || ktg.indexOf(n) > -1);
     });
     $$('[data-sp]', pad).forEach(function (b) {
       var sp = b.getAttribute('data-sp');
@@ -1058,6 +1157,10 @@ var Engine = (function () {
     else {
       note = '<b>' + esc(nm(sim.turn)) + '</b> · dart ' + (sim.visit.length + 1) + ' of 3';
       if (g === 'x01') { note += ' · needs ' + sim.rem[sim.turn]; var h = Engine.checkout(sim.rem[sim.turn], sim.dartsLeft, sim.straight); if (h) { note += ' (' + h.map(Engine.label).join(' · ') + ')'; } }
+      if (g === 'killer') {
+        if (!sim.killer[sim.turn]) { note += ' · hit D' + sim.numbers[sim.turn] + ' to become a killer'; }
+        else { note += ' · killer: double ' + sim.numbers.map(function (n2, q) { return (q !== sim.turn && !sim.out[q]) ? n2 + ' (' + nm(q) + ')' : ''; }).filter(Boolean).join(', '); }
+      }
       if (g === 'atc') { note += ' · aim for ' + (tgt === 25 ? 'the bull' : tgt); }
       if (S.buf) { note += ' · typing: <b>' + esc(S.buf) + '</b>'; }
     }
@@ -1149,6 +1252,7 @@ var Engine = (function () {
       if (sim.stats[w].bestOut) { parts.push('best checkout ' + sim.stats[w].bestOut); }
       return parts.join(' · ');
     }
+    if (sim.game === 'killer') { return sim.lives[w] + (sim.lives[w] === 1 ? ' life' : ' lives') + ' left · ' + sim.stats[w].kills + ' hits taken from others'; }
     if (sim.game === 'cricket') { return sim.pts[w] + ' points · ' + sim.stats[w].mpr.toFixed(2) + ' marks per round'; }
     return sim.stats[w].darts + ' darts';
   }
@@ -1156,7 +1260,7 @@ var Engine = (function () {
     var sim = S.sim, doc = S.doc; if (!sim || !sim.over) { return; }
     var ov = $('#winOv');
     ov.innerHTML = '<div class="ov-card">' + TROPHY + '<div class="ov-k">Winner</div><div class="ov-n">' + esc(nm(sim.winner)) + '</div>' +
-      '<div class="ov-s">' + esc(GAMES[doc.game] === 'X01' ? describe(doc) : GAMES[doc.game]) + ' · ' + esc(resultLine(sim, doc)) + '</div>' +
+      '<div class="ov-s">' + esc(describe(doc)) + ' · ' + esc(resultLine(sim, doc)) + '</div>' +
       '<div class="ov-save" id="ovSave">It counts in the statistics when you continue.</div>' +
       '<div class="ov-btns"><button class="btn" type="button" data-w="rematch">Rematch</button><button class="btn ghost" type="button" data-w="new">New game</button><button class="btn ghost" type="button" data-w="stats">Statistics</button><button class="btn ghost" type="button" data-w="undo">Undo last dart</button></div></div>';
     ov.hidden = false;
@@ -1173,6 +1277,7 @@ var Engine = (function () {
     hideWin();
     if (w === 'rematch') {
       var n = doc.players.length, nd = { id: uid(), game: doc.game, opts: clone(doc.opts), players: doc.players.slice(), first: ((doc.first || 0) + 1) % n, darts: [], startedAt: Date.now(), rev: 0, saved: false };
+      if (doc.game === 'killer') { nd.numbers = drawNumbers(n); }
       startGame(nd);
     } else if (w === 'new') { S.resume = null; go('setup'); }
     else if (w === 'stats') { go('stats'); }
@@ -1267,7 +1372,7 @@ var Engine = (function () {
         var key = norm(name); if (!key || /^player \d$/.test(key)) { return; }
         var a = map[key] || (map[key] = { key: key, name: name, last: 0, played: 0, wins: 0,
           x: { played: 0, wins: 0, darts: 0, points: 0, hi: 0, ton: 0, ton40: 0, t180: 0, bestOut: 0, dAtt: 0, dHit: 0, bestLeg: 0, legs: 0 },
-          c: { played: 0, wins: 0, darts: 0, marks: 0, bestPts: 0 }, a: { played: 0, wins: 0, darts: 0, hits: 0, best: 0 } });
+          c: { played: 0, wins: 0, darts: 0, marks: 0, bestPts: 0 }, k: { played: 0, wins: 0, taken: 0, darts: 0, firstOut: 0 }, a: { played: 0, wins: 0, darts: 0, hits: 0, best: 0 } });
         if ((m.ts || 0) >= a.last) { a.last = m.ts || 0; a.name = name; }
         var st = (m.stats || [])[i] || {}, win = m.winner === i;
         a.played++; if (win) { a.wins++; }
@@ -1278,6 +1383,8 @@ var Engine = (function () {
           if (st.bestLeg && (!x.bestLeg || st.bestLeg < x.bestLeg)) { x.bestLeg = st.bestLeg; }
         } else if (m.game === 'cricket') {
           var c = a.c; c.played++; if (win) { c.wins++; } c.darts += st.darts || 0; c.marks += st.marks || 0; if ((st.points || 0) > c.bestPts) { c.bestPts = st.points; }
+        } else if (m.game === 'killer') {
+          var k = a.k; k.played++; if (win) { k.wins++; } k.taken += st.kills || 0; k.darts += st.darts || 0; if (st.place && st.place === m.players.length && m.players.length > 1) { k.firstOut++; }
         } else if (m.game === 'atc') {
           var t = a.a; t.played++; if (win) { t.wins++; t.best = (!t.best || (st.darts || 999) < t.best) ? (st.darts || 0) : t.best; } t.darts += st.darts || 0; t.hits += st.hits || 0;
         }
@@ -1287,8 +1394,8 @@ var Engine = (function () {
   }
   function pctTxt(a, b) { return b ? Math.round(a / b * 100) + '%' : '–'; }
   var COLS = {
-    played: { l: 'Played', get: function (a, g) { return g === 'x01' ? a.x.played : g === 'cricket' ? a.c.played : g === 'atc' ? a.a.played : a.played; } },
-    wins: { l: 'Wins', get: function (a, g) { return g === 'x01' ? a.x.wins : g === 'cricket' ? a.c.wins : g === 'atc' ? a.a.wins : a.wins; } },
+    played: { l: 'Played', get: function (a, g) { return g === 'x01' ? a.x.played : g === 'cricket' ? a.c.played : g === 'atc' ? a.a.played : g === 'killer' ? a.k.played : a.played; } },
+    wins: { l: 'Wins', get: function (a, g) { return g === 'x01' ? a.x.wins : g === 'cricket' ? a.c.wins : g === 'atc' ? a.a.wins : g === 'killer' ? a.k.wins : a.wins; } },
     winp: { l: 'Win %', get: function (a, g) { var p = COLS.played.get(a, g), w = COLS.wins.get(a, g); return p ? w / p : -1; }, fmt: function (v) { return v < 0 ? '–' : Math.round(v * 100) + '%'; } },
     avg: { l: 'Avg', get: function (a) { return a.x.darts ? a.x.points / a.x.darts * 3 : -1; }, fmt: function (v) { return v < 0 ? '–' : v.toFixed(1); } },
     hi: { l: 'Best visit', get: function (a) { return a.x.hi || -1; }, fmt: function (v) { return v < 0 ? '–' : v; } },
@@ -1297,20 +1404,24 @@ var Engine = (function () {
     mpr: { l: 'MPR', get: function (a) { return a.c.darts ? a.c.marks / a.c.darts * 3 : -1; }, fmt: function (v) { return v < 0 ? '–' : v.toFixed(2); } },
     bpts: { l: 'Best points', get: function (a) { return a.c.played ? a.c.bestPts : -1; }, fmt: function (v) { return v < 0 ? '–' : v; } },
     abest: { l: 'Fewest darts', get: function (a) { return a.a.best ? 1000 - a.a.best : -1; }, fmt: function (v) { return v < 0 ? '–' : 1000 - v; } },
+    ktaken: { l: 'Hits taken', get: function (a) { return a.k.played ? a.k.taken : -1; }, fmt: function (v) { return v < 0 ? '–' : v; } },
+    kavg: { l: 'Hits / game', get: function (a) { return a.k.played ? a.k.taken / a.k.played : -1; }, fmt: function (v) { return v < 0 ? '–' : v.toFixed(1); } },
     ahit: { l: 'Hit %', get: function (a) { return a.a.darts ? a.a.hits / a.a.darts : -1; }, fmt: function (v) { return v < 0 ? '–' : Math.round(v * 100) + '%'; } }
   };
-  var COLSETS = { all: ['played', 'wins', 'winp', 'avg', 'mpr', 't180'], x01: ['played', 'wins', 'winp', 'avg', 'hi', 't180', 'out'], cricket: ['played', 'wins', 'winp', 'mpr', 'bpts'], atc: ['played', 'wins', 'winp', 'abest', 'ahit'] };
+  var COLSETS = { all: ['played', 'wins', 'winp', 'avg', 'mpr', 't180'], x01: ['played', 'wins', 'winp', 'avg', 'hi', 't180', 'out'], cricket: ['played', 'wins', 'winp', 'mpr', 'bpts'], atc: ['played', 'wins', 'winp', 'abest', 'ahit'], killer: ['played', 'wins', 'winp', 'ktaken', 'kavg'] };
 
   function dateTxt(ts) { try { return new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); } catch (e) { return ''; } }
   function matchDesc(m) {
     if (m.game === 'cricket') { return 'Cricket'; }
     if (m.game === 'atc') { return 'Around the clock'; }
+    if (m.game === 'killer') { return 'Killer'; }
     return (m.opts && m.opts.start || 501) + (m.opts && m.opts.out === 'straight' ? ' straight out' : ' double out');
   }
   function matchResult(m) {
     var w = m.winner, st = m.stats || [];
     if (m.game === 'x01') { var o = (m.opts && m.opts.legs) || 1; if (o > 1) { return (st[w] ? st[w].legs : '?') + ' legs to ' + Math.max.apply(null, st.map(function (s, i) { return i === w ? 0 : (s.legs || 0); })); } return st[w] ? fmt1(st[w].darts ? st[w].points / st[w].darts * 3 : 0) + ' avg' : ''; }
     if (m.game === 'cricket') { return (st[w] ? st[w].points : '?') + ' points'; }
+    if (m.game === 'killer') { return (st[w] ? st[w].lives : '?') + ' lives left'; }
     return (st[w] ? st[w].darts : '?') + ' darts';
   }
   function matchRow(m) {
@@ -1334,7 +1445,7 @@ var Engine = (function () {
     var matches = S.hist.filter(function (m) { var cut = f.range === '30' ? Date.now() - 30 * 864e5 : 0; return (!cut || (m.ts || 0) >= cut) && (g === 'all' || m.game === g); });
     var h = '<div class="wrap"><span class="eyebrow y">Over time</span><h2>Statistics</h2>' +
       '<div class="filters"><div class="fgrp" data-f="game">' +
-      [['all', 'All games'], ['x01', 'X01'], ['cricket', 'Cricket'], ['atc', 'Around the clock']].map(function (x) { return '<button class="fb' + (g === x[0] ? ' on' : '') + '" type="button" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      [['all', 'All games'], ['x01', 'X01'], ['cricket', 'Cricket'], ['atc', 'Around the clock'], ['killer', 'Killer']].map(function (x) { return '<button class="fb' + (g === x[0] ? ' on' : '') + '" type="button" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="fgrp" data-f="range">' + [['all', 'All time'], ['30', 'Last 30 days']].map(function (x) { return '<button class="fb' + (f.range === x[0] ? ' on' : '') + '" type="button" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>';
     var status = S.histState === 'loading' ? 'Loading…' : (S.histMsg || '');
     h += '<p class="statline">' + esc(matches.length + (matches.length === 1 ? ' game' : ' games') + (status ? ' · ' + status : '') + (un ? ' · ' + un + ' waiting to be sent' : '')) + '</p>';
@@ -1363,6 +1474,7 @@ var Engine = (function () {
       tile('Best checkout', x.bestOut || '–'); tile('Fastest leg', x.bestLeg ? x.bestLeg + ' darts' : '–'); if (x.dAtt) { tile('Doubles hit', pctTxt(x.dHit, x.dAtt)); }
     }
     if (c.played) { tile('Cricket MPR', c.darts ? (c.marks / c.darts * 3).toFixed(2) : '–'); tile('Best Cricket score', c.bestPts); }
+    if (a.k.played) { tile('Killer hits taken', a.k.taken); tile('Hits per game', (a.k.taken / a.k.played).toFixed(1)); tile('First out', a.k.firstOut + ' of ' + a.k.played); }
     if (t.played) { tile('Clock best', t.best ? t.best + ' darts' : '–'); tile('Clock hit %', pctTxt(t.hits, t.darts)); }
     var mine = S.hist.filter(function (m) { var cut = S.filter.range === '30' ? Date.now() - 30 * 864e5 : 0; return (!cut || (m.ts || 0) >= cut) && (S.filter.game === 'all' || m.game === S.filter.game) && m.players.some(function (n) { return norm(n) === a.key; }); }).slice(0, 8);
     return '<div class="panel pdetail"><h3>' + esc(a.name) + '</h3><div class="tiles">' + tiles.join('') + '</div><div class="recent">' + mine.map(matchRow).join('') + '</div></div>';
