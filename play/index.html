@@ -60,7 +60,8 @@ h2 { margin-top: 8px; font-family: var(--display); font-weight: 900; font-style:
 /* ---------- Setup ---------- */
 .resume { margin-top: 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 16px; border: 1.5px dashed var(--magenta); border-radius: 12px; background: rgba(255,0,160,0.07); }
 .resume b { font-family: var(--display); font-style: italic; letter-spacing: 0.06em; text-transform: uppercase; color: var(--magenta); font-size: 1.15rem; margin-right: 6px; }
-.games { margin-top: 22px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.games { margin-top: 22px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 1100px) { .games { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .game { --c: var(--magenta); --cg: 255,0,160; text-align: left; cursor: pointer; background: var(--panel); border: 1.5px solid rgba(255,255,255,0.14); border-top: 3px solid var(--c); border-radius: 14px; padding: 14px 16px 16px; display: grid; gap: 4px; align-content: start; transition: box-shadow .15s ease, transform .15s ease; }
 .game:nth-child(2) { --c: var(--yellow); --cg: 255,255,0; }
 .game:nth-child(3) { --c: #19E3FF; --cg: 25,227,255; }
@@ -303,6 +304,27 @@ table.lb td:nth-child(2) { text-align: left; }
 .tag.out { background: #26262c; color: var(--muted); border-color: #3a3a42; }
 .pcard.isout { opacity: 0.45; filter: grayscale(0.6); }
 .knum { font-size: clamp(3.4rem, 8vw, 5.6rem); }
+
+/* Live games */
+.ldot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--red); margin-right: 9px; box-shadow: 0 0 0 0 rgba(255,51,51,0.7); animation: ldot 1.6s infinite; vertical-align: 1px; }
+@keyframes ldot { 0% { box-shadow: 0 0 0 0 rgba(255,51,51,0.65); } 70% { box-shadow: 0 0 0 9px rgba(255,51,51,0); } 100% { box-shadow: 0 0 0 0 rgba(255,51,51,0); } }
+.livebox { border-color: rgba(255,51,51,0.45); }
+.lrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.lrow:first-child { border-top: 0; padding-top: 2px; }
+.lmain { min-width: 0; }
+.lnames { display: flex; flex-wrap: wrap; gap: 4px 16px; font-family: var(--display); font-weight: 700; font-size: 1.15rem; letter-spacing: 0.02em; }
+.lnames span { color: var(--c); white-space: nowrap; }
+.lnames span i { display: none; }
+.lnames b { color: var(--white); font-weight: 900; font-style: italic; margin-left: 4px; }
+.lmeta { color: var(--muted); font-size: 0.88rem; margin-top: 2px; }
+.livechk { margin-top: 18px; display: flex; gap: 10px; align-items: flex-start; color: var(--muted); font-size: 0.95rem; cursor: pointer; }
+.livechk input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--red); flex: none; }
+.livechk b { color: var(--white); font-weight: 600; }
+.pill-live { margin-left: 12px; display: inline-block; padding: 1px 10px; border-radius: 999px; background: var(--red); color: #fff; font-family: var(--display); font-weight: 800; font-style: normal; letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.72rem; vertical-align: 3px; }
+.pill-live.off { background: #3a3a42; color: var(--muted); }
+.spec .pl-pad { display: none; }
+@media (min-width: 980px) { .spec .pl-main { grid-template-areas: "score mid"; } }
+.specmsg { color: var(--muted); padding: 40px 10px; text-align: center; font-size: 1.1rem; }
 
 </style>
 </head>
@@ -634,7 +656,7 @@ var Engine = (function () {
     view: 'setup', doc: null, sim: null, mult: 1, buf: '',
     setup: null, resume: null,
     hist: [], histState: 'idle', histMsg: '',
-    filter: { game: 'all', range: 'all' }, sort: { col: 'wins', dir: -1 }, sel: ''
+    filter: { game: 'all', range: 'all' }, sort: { col: 'wins', dir: -1 }, sel: '', spec: null, liveList: [], liveState: 'idle'
   };
   var K_SETUP = 'noa-play-setup', K_CUR = 'noa-play-current', K_HIST = 'noa-play-history', K_UNSENT = 'noa-play-unsent';
 
@@ -650,7 +672,7 @@ var Engine = (function () {
     Object.keys(views).forEach(function (k) { views[k].hidden = k !== v; });
     $$('.tab[data-view]').forEach(function (t) { t.classList.toggle('on', t.getAttribute('data-view') === (v === 'play' ? 'setup' : v)); });
     if (v === 'stats') { renderStats(); loadHistory(); }
-    if (v === 'setup') { syncSetup(); }
+    if (v === 'setup') { syncSetup(); startLivePoll(); } else { stopLivePoll(); }
     if (!noHash) { try { var h = v === 'stats' ? '#stats' : ''; if (location.hash !== h && (h || location.hash)) { history.replaceState(null, '', location.pathname + location.search + h); } } catch (e) { } }
     window.scrollTo(0, 0);
   }
@@ -658,13 +680,14 @@ var Engine = (function () {
   /* =====================================================================
      Setup
      ===================================================================== */
-  var DEF = { game: 'x01', start: 501, out: 'double', legs: 1, lives: 3, players: ['', ''] };
+  var DEF = { game: 'x01', start: 501, out: 'double', legs: 1, lives: 3, live: true, players: ['', ''] };
   function loadSetup() {
     var s = lsGet(K_SETUP, null) || {}, o = {};
     o.game = GAMES[s.game] ? s.game : DEF.game;
     o.start = [301, 501, 701].indexOf(s.start) > -1 ? s.start : DEF.start;
     o.out = s.out === 'straight' ? 'straight' : 'double';
     o.legs = [1, 2, 3, 5].indexOf(s.legs) > -1 ? s.legs : DEF.legs;
+    o.live = s.live === false ? false : true;
     o.lives = [2, 3, 4, 5].indexOf(s.lives) > -1 ? s.lives : DEF.lives;
     o.players = Array.isArray(s.players) && s.players.length >= 2 && s.players.length <= 4 ? s.players.map(function (x) { return String(x || '').slice(0, 20); }) : ['', ''];
     return o;
@@ -674,6 +697,7 @@ var Engine = (function () {
     views.setup.innerHTML = '<div class="wrap">' +
       '<span class="eyebrow">Darts</span><h2>New game</h2>' +
       '<div class="resume" id="resume" hidden><span id="resumeTxt"></span><span class="btns"><button class="btn sm" type="button" id="resumeGo">Resume</button> <button class="btn ghost sm" type="button" id="resumeDrop">Discard</button></span></div>' +
+      '<div class="panel livebox" id="liveBox" hidden><h3><span class="ldot"></span>Live now</h3><div id="liveList"></div></div>' +
       '<div class="games" id="games">' +
       '<button class="game" type="button" data-game="x01"><span class="gk">X01</span><span class="gn">301 · 501 · 701</span><p>Count down to zero. Choose double out or straight out, and how many legs.</p></button>' +
       '<button class="game" type="button" data-game="cricket"><span class="gk">Cricket</span><span class="gn">15 to 20 and bull</span><p>Close 20 down to 15 and the bull, and score on the numbers your opponents have not closed.</p></button>' +
@@ -688,6 +712,7 @@ var Engine = (function () {
       '<p class="rule-note" id="ruleNote" hidden></p></div>' +
       '<div class="panel"><h3>Players</h3><div class="plist" id="plist"></div><div class="chips" id="pchips"></div>' +
       '<div class="setup-actions"><button class="btn ghost sm" type="button" id="addP">+ Add player</button><button class="btn ghost sm" type="button" id="shufP">Shuffle order</button><span class="start-note">The first player throws first.</span></div></div>' +
+      '<label class="livechk" id="liveChkRow"><input type="checkbox" id="liveChk"><span><b>Show this game live</b> so others can follow it from the start page or a link</span></label>' +
       '<div class="setup-actions"><button class="btn big" type="button" id="startBtn">Start game</button><span class="start-note" id="startNote"></span></div>' +
       '</div><datalist id="names"></datalist>';
 
@@ -731,8 +756,11 @@ var Engine = (function () {
       a[k] = nm; saveSetup(); syncPlayers(); syncStartNote();
     });
     $('#startBtn').addEventListener('click', startFromSetup);
+    $('#liveChk').addEventListener('change', function () { S.setup.live = this.checked; saveSetup(); });
+    $('#liveChkRow').hidden = !sb;
+    $('#liveList').addEventListener('click', function (e) { var b = e.target.closest('[data-watch]'); if (b) { watch(b.getAttribute('data-watch')); } });
     $('#resumeGo').addEventListener('click', function () { if (S.resume) { startGame(S.resume, true); } });
-    $('#resumeDrop').addEventListener('click', function () { S.resume = null; lsDel(K_CUR); syncSetup(); });
+    $('#resumeDrop').addEventListener('click', function () { liveEnd(S.resume); S.resume = null; lsDel(K_CUR); syncSetup(); });
   }
   function saveSetup() { lsSet(K_SETUP, S.setup); }
 
@@ -769,6 +797,7 @@ var Engine = (function () {
   function syncSetup() {
     var s = S.setup;
     $$('#games .game').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-game') === s.game); });
+    $('#liveChk').checked = s.live !== false;
     $('#x01Opts').hidden = s.game !== 'x01'; $('#kOpts').hidden = s.game !== 'killer';
     var note = $('#ruleNote');
     note.hidden = s.game === 'x01';
@@ -808,9 +837,10 @@ var Engine = (function () {
       seen[k] = 1; names.push(n);
     }
     if (S.resume && !confirm('A game is already in progress. Discard it and start a new one?')) { return; }
-    var doc = { id: uid(), game: s.game, opts: { start: s.start, out: s.out, legs: s.legs }, players: names, first: 0, darts: [], startedAt: Date.now(), rev: 0, saved: false };
+    var doc = { id: uid(), game: s.game, opts: { start: s.start, out: s.out, legs: s.legs }, players: names, first: 0, darts: [], startedAt: Date.now(), rev: 0, saved: false, live: !!(sb && s.live !== false), token: uid().replace(/-/g, '') + uid().replace(/-/g, '').slice(0, 8) };
     if (s.game === 'killer') { doc.opts = { lives: s.lives }; doc.numbers = drawNumbers(names.length); }
     else if (s.game !== 'x01') { doc.opts = {}; }
+    if (S.resume) { liveEnd(S.resume); }
     S.resume = null;
     startGame(doc);
   }
@@ -847,7 +877,7 @@ var Engine = (function () {
 
   function buildPlay() {
     views.play.innerHTML = '<div class="wrap">' +
-      '<div class="pl-top"><div class="pl-title" id="plTitle"></div><div class="pl-topbtns"><button class="btn ghost sm" type="button" id="plFs">Full screen</button><button class="btn ghost sm" type="button" id="plMenu">Menu</button></div></div>' +
+      '<div class="pl-top"><div class="pl-title"><span id="plTitle"></span><span class="pill-live" id="plLive" hidden></span></div><div class="pl-topbtns">' + (S.spec ? '<button class="btn ghost sm" type="button" id="plCopy">Copy link</button>' : '<button class="btn ghost sm" type="button" id="plCopy" hidden>Copy live link</button>') + '<button class="btn ghost sm" type="button" id="plFs">Full screen</button>' + (S.spec ? '<button class="btn ghost sm" type="button" id="plMenu">Back</button>' : '<button class="btn ghost sm" type="button" id="plMenu">Menu</button>') + '</div></div>' +
       '<div class="pl-main"><div class="pl-score" id="plScore"></div>' +
       '<div class="pl-mid"><div class="pl-fmt" id="plFmt"></div><div class="pl-legno" id="plLegNo"></div>' +
       '<div class="pl-boardbox"><svg id="plBoard" viewBox="-130 -130 260 260" role="img" aria-label="Dartboard with the darts of the current visit"></svg><div class="pl-fx" id="plFx"></div></div>' +
@@ -862,13 +892,15 @@ var Engine = (function () {
     dartLayer = $('#plDarts'); markLayer = $('#plMarks');
     boardEls = {}; hold = null; vtText = ''; lastRem = [];
     $('#plPad').addEventListener('click', onPadClick);
-    $('#plMenu').addEventListener('click', openMenu);
+    $('#plMenu').addEventListener('click', function () { if (S.spec) { stopWatch(); } else { openMenu(); } });
+    $('#plCopy').addEventListener('click', copyLink);
     $('#plFs').addEventListener('click', function () {
       try { if (document.fullscreenElement) { document.exitFullscreen(); } else if (document.documentElement.requestFullscreen) { document.documentElement.requestFullscreen(); } } catch (e) { }
     });
   }
 
   function startGame(doc, resumed) {
+    if (S.spec) { stopWatch(true); }
     S.doc = doc; S.sim = Engine.simulate(doc); S.mult = 1; S.buf = '';
     clearTimeout(winTimer); clearTimeout(saveTimer); hideWin();
     buildPlay();
@@ -876,6 +908,7 @@ var Engine = (function () {
     go('play', true);
     render();
     syncBoard();
+    liveUpdate(); livePublish();
     if (resumed) { toast('Game resumed.'); }
   }
   function persistCur() { if (S.doc && !S.sim.over) { lsSet(K_CUR, S.doc); } }
@@ -1122,7 +1155,7 @@ var Engine = (function () {
     }
   }
   function renderMid() {
-    var sim = S.sim, d = S.doc;
+    var sim = S.sim, d = S.doc; if (!sim || !d || !$('#plTitle')) { return; }
     $('#plTitle').textContent = describe(d);
     $('#plFmt').textContent = d.players.length + ' players';
     var legEl = $('#plLegNo'), turn = $('#plTurn');
@@ -1175,8 +1208,9 @@ var Engine = (function () {
     var anims = planAnimations(old, S.sim);
     if (old && S.sim.thrown < old.thrown) { clearHold(); var fx = $('#plFx'); if (fx) { fx.innerHTML = ''; } hideWin(); clearTimeout(winTimer); clearTimeout(saveTimer); }
     startAnimations(anims);
-    if (S.sim.over) { lsDel(K_CUR); } else { persistCur(); }
+    if (!S.spec) { if (S.sim.over) { lsDel(K_CUR); } else { persistCur(); } }
     render(); syncBoard();
+    if (!S.spec) { livePublish(); }
   }
   function addDart(c) {
     if (!S.sim || S.sim.over) { return; }
@@ -1206,7 +1240,7 @@ var Engine = (function () {
   }
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { if (!$('#menuOv').hidden) { $('#menuOv').hidden = true; } else if (S.buf) { S.buf = ''; renderPad(); } return; }
-    if (S.view !== 'play' || !S.sim || e.ctrlKey || e.metaKey || e.altKey) { return; }
+    if (S.view !== 'play' || S.spec || !S.sim || e.ctrlKey || e.metaKey || e.altKey) { return; }
     if (!$('#winOv').hidden || !$('#menuOv').hidden) { return; }
     var t = e.target, tag = t && t.tagName ? t.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || tag === 'select') { return; }
@@ -1237,7 +1271,7 @@ var Engine = (function () {
     else if (m === 'pause') { ov.hidden = true; S.resume = S.sim.over ? null : S.doc; go('setup'); }
     else if (m === 'abandon') {
       if (!b.getAttribute('data-armed')) { b.setAttribute('data-armed', '1'); b.textContent = 'Click again to discard the game'; return; }
-      ov.hidden = true; lsDel(K_CUR); S.resume = null; S.doc = null; S.sim = null; clearTimeout(winTimer); clearHold(); go('setup');
+      ov.hidden = true; lsDel(K_CUR); S.resume = null; liveEnd(S.doc); S.doc = null; S.sim = null; clearTimeout(winTimer); clearHold(); go('setup');
     }
   });
 
@@ -1259,6 +1293,12 @@ var Engine = (function () {
   function showWin() {
     var sim = S.sim, doc = S.doc; if (!sim || !sim.over) { return; }
     var ov = $('#winOv');
+    if (S.spec) {
+      if (S.spec.shown) { return; }
+      S.spec.shown = true;
+      ov.innerHTML = '<div class="ov-card">' + TROPHY + '<div class="ov-k">Winner</div><div class="ov-n">' + esc(nm(sim.winner)) + '</div><div class="ov-s">' + esc(describe(doc)) + ' · ' + esc(resultLine(sim, doc)) + '</div><div class="ov-btns"><button class="btn" type="button" data-w="back">Back to live games</button><button class="btn ghost" type="button" data-w="close">Look at the board</button></div></div>';
+      ov.hidden = false; confetti(); return;
+    }
     ov.innerHTML = '<div class="ov-card">' + TROPHY + '<div class="ov-k">Winner</div><div class="ov-n">' + esc(nm(sim.winner)) + '</div>' +
       '<div class="ov-s">' + esc(describe(doc)) + ' · ' + esc(resultLine(sim, doc)) + '</div>' +
       '<div class="ov-save" id="ovSave">It counts in the statistics when you continue.</div>' +
@@ -1272,11 +1312,13 @@ var Engine = (function () {
   $('#winOv').addEventListener('click', function (e) {
     var b = e.target.closest('[data-w]'); if (!b) { return; }
     var w = b.getAttribute('data-w');
+    if (w === 'back') { hideWin(); stopWatch(); return; }
+    if (w === 'close') { hideWin(); return; }
     if (w === 'undo') { hideWin(); undo(); return; }
     var doc = S.doc; finishGame();
     hideWin();
     if (w === 'rematch') {
-      var n = doc.players.length, nd = { id: uid(), game: doc.game, opts: clone(doc.opts), players: doc.players.slice(), first: ((doc.first || 0) + 1) % n, darts: [], startedAt: Date.now(), rev: 0, saved: false };
+      var n = doc.players.length, nd = { id: uid(), game: doc.game, opts: clone(doc.opts), players: doc.players.slice(), first: ((doc.first || 0) + 1) % n, darts: [], startedAt: Date.now(), rev: 0, saved: false, live: !!(sb && doc.live), token: uid().replace(/-/g, '') + uid().replace(/-/g, '').slice(0, 8) };
       if (doc.game === 'killer') { nd.numbers = drawNumbers(n); }
       startGame(nd);
     } else if (w === 'new') { S.resume = null; go('setup'); }
@@ -1302,7 +1344,7 @@ var Engine = (function () {
   }
   function finishGame() {
     clearTimeout(saveTimer);
-    if (!S.doc || !S.sim || !S.sim.over || S.doc.saved) { return; }
+    if (S.spec || !S.doc || !S.sim || !S.sim.over || S.doc.saved) { return; }
     S.doc.saved = true;
     var m = summary(S.doc, S.sim);
     lsDel(K_CUR);
@@ -1488,16 +1530,160 @@ var Engine = (function () {
     if (tr) { var k = tr.getAttribute('data-key'); S.sel = S.sel === k ? '' : k; renderStats(); }
   });
 
+
+  /* =====================================================================
+     Live games: publish (player), list (start page), watch (spectator)
+     ===================================================================== */
+  var LP = { t: null, busy: false, dirty: false, ok: null };
+  function liveUpdate() {
+    var el = $('#plLive'), cp = $('#plCopy'); if (!el) { return; }
+    if (S.spec) { el.hidden = false; el.className = 'pill-live'; el.textContent = 'Live'; return; }
+    var on = !!(S.doc && S.doc.live && sb);
+    cp.hidden = !on;
+    el.hidden = !on;
+    if (on) { el.className = 'pill-live' + (LP.ok === false ? ' off' : ''); el.textContent = LP.ok === false ? 'Live: not connected' : 'Live'; }
+  }
+  function livePublish() {
+    if (!sb || !S.doc || S.spec || !S.doc.live) { return; }
+    clearTimeout(LP.t); LP.t = setTimeout(doPush, 150);
+  }
+  function doPush() {
+    var d = S.doc; if (!sb || !d || S.spec || !d.live) { return; }
+    if (LP.busy) { LP.dirty = true; return; }
+    LP.busy = true;
+    var data = { game: d.game, opts: d.opts || {}, players: d.players, numbers: d.numbers || null, first: d.first || 0, darts: d.darts, rev: d.rev || 0, startedAt: d.startedAt || 0 };
+    Promise.resolve(sb.rpc('play_live_push', { p_id: d.id, p_token: d.token, p_data: data, p_finished: !!(S.sim && S.sim.over) })).then(function (r) {
+      LP.ok = !(r && r.error); liveUpdate();
+    }, function () { LP.ok = false; liveUpdate(); }).then(function () {
+      LP.busy = false; if (LP.dirty) { LP.dirty = false; doPush(); }
+    });
+  }
+  function liveEnd(d) {
+    if (!sb || !d || !d.live || !d.token) { return; }
+    try { Promise.resolve(sb.rpc('play_live_end', { p_id: d.id, p_token: d.token })).then(function () { }, function () { }); } catch (e) { }
+  }
+  function linkFor(id) { return location.origin + location.pathname + '#watch=' + id; }
+  function copyLink() {
+    var id = S.spec ? S.spec.id : (S.doc && S.doc.id); if (!id) { return; }
+    var url = linkFor(id);
+    function done() { toast('Link copied. Anyone with it can follow the game.'); }
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(done, function () { window.prompt('Copy this link', url); }); return; } } catch (e) { }
+    window.prompt('Copy this link', url);
+  }
+
+  /* ----- list on the start page ----- */
+  var liveTimer = null;
+  function ago(iso) {
+    var s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
+    if (s < 20) { return 'just now'; }
+    if (s < 90) { return 'a minute ago'; }
+    return Math.round(s / 60) + ' min ago';
+  }
+  function liveSummary(doc) {
+    var sim = Engine.simulate(doc), n = sim.n, parts = [], p;
+    for (p = 0; p < n; p++) {
+      var nmx = doc.players[p], v;
+      if (sim.game === 'x01') { v = sim.rem[p]; }
+      else if (sim.game === 'cricket') { v = sim.pts[p] + ' pts'; }
+      else if (sim.game === 'atc') { v = sim.target[p] < 20 ? 'on ' + (sim.target[p] + 1) : 'on bull'; }
+      else { v = sim.out[p] ? 'out' : sim.lives[p] + (sim.lives[p] === 1 ? ' life' : ' lives'); }
+      parts.push('<span style="' + pst(p) + '"><i></i>' + esc(nmx) + ' <b>' + esc(v) + '</b></span>');
+    }
+    var extra = sim.game === 'x01' && doc.opts && doc.opts.legs > 1 ? ' · leg ' + sim.legNo + ' (' + sim.legsWon.join('–') + ')' : '';
+    return { html: parts.join(''), extra: extra, over: sim.over };
+  }
+  function renderLiveList() {
+    var box = $('#liveBox'), list = $('#liveList'); if (!box) { return; }
+    var rows = S.liveList.filter(function (r) { return !(S.resume && S.resume.id === r.id); }), h = '';
+    if (!sb || !rows.length) { box.hidden = true; return; }
+    rows.forEach(function (r) {
+      var sm; try { sm = liveSummary(r.doc); } catch (e) { return; }
+      h += '<div class="lrow"><div class="lmain"><div class="lnames">' + sm.html + '</div><div class="lmeta">' + esc(describe(r.doc)) + esc(sm.extra) + ' · ' + esc(ago(r.updated)) + '</div></div><button class="btn sm" type="button" data-watch="' + esc(r.id) + '">Watch</button></div>';
+    });
+    list.innerHTML = h; box.hidden = !h;
+  }
+  function loadLive() {
+    if (!sb || S.view !== 'setup' || document.hidden) { return; }
+    var since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+    Promise.resolve(sb.from('play_live').select('id,data,finished,updated_at').eq('finished', false).gt('updated_at', since).order('updated_at', { ascending: false }).limit(20)).then(function (r) {
+      if (!r || r.error) { return; }
+      S.liveList = (r.data || []).map(function (row) { var d = row.data || {}; d.id = row.id; return { id: row.id, doc: d, updated: row.updated_at }; }).filter(function (x) { return x.doc.players && x.doc.players.length >= 2; });
+      renderLiveList();
+    }, function () { });
+  }
+  function startLivePoll() { stopLivePoll(); loadLive(); liveTimer = setInterval(loadLive, 5000); }
+  function stopLivePoll() { if (liveTimer) { clearInterval(liveTimer); liveTimer = null; } }
+
+  /* ----- watching one game ----- */
+  function watch(id) {
+    if (!sb) { toast('Live games need the database connection.', true); return; }
+    if (S.spec) { stopWatch(true); }
+    S.spec = { id: id, miss: 0, timer: null, ch: null, first: true };
+    clearHold(); S.doc = null; S.sim = null;
+    clearTimeout(winTimer); hideWin();
+    document.body.classList.add('spec');
+    buildPlay();
+    $('#plScore').innerHTML = '<p class="specmsg">Loading the game…</p>';
+    liveUpdate();
+    go('play', true);
+    try { history.replaceState(null, '', location.pathname + location.search + '#watch=' + id); } catch (e) { }
+    fetchWatch();
+    try {
+      S.spec.ch = sb.channel('play-live-' + id).on('postgres_changes', { event: '*', schema: 'public', table: 'play_live', filter: 'id=eq.' + id }, function (payload) {
+        if (payload && payload.new && payload.new.data) { applyWatch(payload.new); }
+      }).subscribe();
+    } catch (e) { S.spec.ch = null; }
+    S.spec.timer = setInterval(fetchWatch, 3000);
+  }
+  function fetchWatch() {
+    var sp = S.spec; if (!sp) { return; }
+    Promise.resolve(sb.from('play_live').select('id,data,finished,updated_at').eq('id', sp.id).maybeSingle()).then(function (r) {
+      if (!S.spec || S.spec !== sp) { return; }
+      if (!r || r.error) { return; }
+      if (!r.data) { sp.miss++; if (sp.miss >= 2) { specEnded(); } return; }
+      sp.miss = 0; applyWatch(r.data);
+    }, function () { });
+  }
+  function applyWatch(row) {
+    var sp = S.spec; if (!sp || row.id !== sp.id) { return; }
+    var d = row.data || {}; if (!Array.isArray(d.players) || !Array.isArray(d.darts)) { return; }
+    var cur = S.doc;
+    if (cur && (cur.rev || 0) === (d.rev || 0) && cur.darts.length === d.darts.length) { return; }
+    d.id = row.id;
+    var first = !S.sim;
+    setDoc(d);
+    if (first) { vtText = ''; }
+    if (!S.sim.over) { sp.shown = false; }
+    else if (!sp.shown) { setTimeout(function () { if (S.spec === sp && S.sim && S.sim.over) { showWin(); } }, first ? 600 : 2200); }
+  }
+  function specEnded() {
+    var sp = S.spec; if (!sp) { return; }
+    clearInterval(sp.timer); sp.timer = null;
+    var el = $('#plLive'); if (el) { el.className = 'pill-live off'; el.textContent = 'Ended'; }
+    if (!S.sim) { $('#plScore').innerHTML = '<p class="specmsg">This game is not available any more. It may have ended or been cancelled.</p>'; }
+    else { toast('The game was ended by the players.'); }
+  }
+  function stopWatch(silent) {
+    var sp = S.spec; if (!sp) { return; }
+    if (sp.timer) { clearInterval(sp.timer); }
+    if (sp.ch) { try { sb.removeChannel(sp.ch); } catch (e) { } }
+    S.spec = null; document.body.classList.remove('spec');
+    clearTimeout(winTimer); hideWin(); clearHold(); S.doc = null; S.sim = null;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
+    if (!silent) { go('setup', true); }
+  }
+
   /* ---------- Start up ---------- */
   $$('.tab[data-view]').forEach(function (t) {
     t.addEventListener('click', function () {
       var v = t.getAttribute('data-view');
-      if (v === 'setup' && S.view === 'play') { return; }
-      if (v === 'setup' && S.doc && S.sim && !S.sim.over && S.view !== 'play') { go('play'); return; }
+      if (v === 'setup' && S.view === 'play' && !S.spec) { return; }
+      if (S.spec) { stopWatch(true); }
+      if (v === 'setup' && S.doc && S.sim && !S.sim.over && S.view !== 'play' && !S.spec) { go('play'); return; }
       go(v);
     });
   });
-  window.addEventListener('hashchange', function () { if (location.hash === '#stats' && S.view !== 'stats') { go('stats', true); } else if (!location.hash && S.view === 'stats') { go(S.doc && S.sim && !S.sim.over ? 'play' : 'setup', true); } });
+  window.addEventListener('hashchange', function () { var mw = /^#watch=([\w-]{8,64})$/.exec(location.hash); if (mw) { if (!S.spec || S.spec.id !== mw[1]) { watch(mw[1]); } return; } if (S.spec) { stopWatch(); return; } if (location.hash === '#stats' && S.view !== 'stats') { go('stats', true); } else if (!location.hash && S.view === 'stats') { go(S.doc && S.sim && !S.sim.over ? 'play' : 'setup', true); } });
 
   S.setup = loadSetup();
   S.hist = lsGet(K_HIST, []);
@@ -1506,7 +1692,9 @@ var Engine = (function () {
   if (cur && Array.isArray(cur.players) && cur.players.length >= 2 && cur.players.length <= 4 && Array.isArray(cur.darts)) {
     try { if (!Engine.simulate(cur).over) { S.resume = cur; } else { lsDel(K_CUR); } } catch (e) { lsDel(K_CUR); }
   }
-  if (location.hash === '#stats') { go('stats', true); }
+  var mw0 = /^#watch=([\w-]{8,64})$/.exec(location.hash);
+  if (mw0 && sb) { watch(mw0[1]); }
+  else if (location.hash === '#stats') { go('stats', true); }
   else if (S.resume) { startGame(S.resume, true); }
   else { go('setup', true); }
   flushUnsent(false);
